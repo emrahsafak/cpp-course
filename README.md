@@ -19,3 +19,4 @@ This repository contains my exercises and projects while learning C++.
 - [lesson 12: Const&Static](lesson-12-const&static/)
 - [lesson 13: TryCatch](lesson-13-trycatch/)
 - [lesson 14: CallbyValue&Referance](lesson-14-callbyvalue&referance/)
+- [lesson 15: Pointers](lesson-15-pointers/)
