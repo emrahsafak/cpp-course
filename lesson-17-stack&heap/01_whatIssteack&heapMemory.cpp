@@ -34,6 +34,14 @@ using namespace std;
 //
 // Takildiginda: okumayi birak, 5 satirlik bir kod yaz, adresleri bas,
 // derleyicinin uyarisini oku.
+//
+// Bu klasordeki diger dosyalar:
+//   02_lifeCycle.cpp       pointer'in yasam dongusu: delete / nullptr /
+//                          p = &w / } hangi bolgeye dokunur (bu dosyanin devami)
+//   03_courseExample.cpp   hocanin VS demosu (S ve H kutulari) -> bkz. 4.1
+//   04_stack&heapExam.cpp  sinav: hangi degisken nerede -> bkz. 5.1
+// Onceki bolumler: pointer temeli 15/00a, new/delete 16/00a, fonksiyondan
+// pointer 16/00b, bellek hatalarinin tamami 16/00c.
 
 // =====================================================================
 // 1. TEMEL KAVRAM CIFTLERI  [CEKIRDEK]
@@ -218,6 +226,23 @@ namespace stackcalisir {
 //      sonra da yasamali (oyunda dusman nesnesi, spawn fonksiyonu bitse
 //      de sahnede kalmali).
 //   c) Boyut buyuk: stack birkac MB; heap GB'larca olabilir.
+//
+// 4.1 Hocanin VS demosu (03_courseExample.cpp):
+//   int x, y; int z = 10;
+//   int* p = new int(5);   // S kutusuna p, H kutusuna 5 (adres 1005)
+//   delete p;              // "1005 nolu heap bellek bosa cikti"
+//   int w = 20;
+//   p = &w;                // p artik stack'teki w'yu gosteriyor
+// Hocanin vurguladigi nokta: POINTER ICIN DE STACK'TE YER AYRILIR.
+// Cizimde S kutusunda x, y, z, p, w; H kutusunda sadece 5.
+//
+// TAKILDIGIN YER: "p = nullptr; stack memory'yi mi temizliyor?"
+// OTURTAN: hayir, hicbir bellek iade edilmez. p'nin KUTUSU stack'te
+//   aynen durur (8 bayt); sadece icine yazilan deger 0 olur.
+//     delete p     -> HEAP'teki kutuyu iade eder
+//     p = nullptr  -> p'nin ICERIGINI sifirlar
+//     }            -> STACK'teki p'nin kendisini kaldirir
+// Ayrintisi ve farkli siralamalar: 02_lifeCycle.cpp.
 
 namespace heapcalisir {
     void bar()
@@ -277,6 +302,35 @@ namespace heapcalisir {
 //
 // Scope isimleri yonetir; 7'nin ismi olmadigi icin } ona dokunmaz.
 // Kutunun hangi satirda yazildigi degil, NASIL olusturuldugu belirler.
+//
+// Bu bolum sohbette uc soruyla oturdu (senin ifadenle: "guzel farkindalik
+// yaratti"):
+//
+// TAKILDIGIN YER 1: "Yani pointer olmuyor, adres oluyor?"
+// OTURTAN: b'NIN KENDISI pointer. "Pointer" ile "adresi tutan degisken"
+//   ayni seyin iki adi. Olen pointer'in kendisi; olmeyen gosterdigi kutu.
+//
+// TAKILDIGIN YER 2: "7 de scope'un icinde, neden olmuyor?"
+// OTURTAN: scope ISIMLERI yonetir. new isimsiz bir kutu acar; }'in
+//   silebilecegi bir isim yok. automatic storage (omru scope'a bagli)
+//   vs dynamic storage (omru delete'e bagli).
+//
+// TAKILDIGIN YER 3: "7 ayni adreste, sadece DERLEYICI artik bilemez mi?"
+// OTURTAN: derleyici calisma aninda ortada yok. Adresi kaybeden PROGRAM:
+//   hicbir degisken onu tutmuyor. Heap manager ise blogu hala "dolu"
+//   biliyor (HEAP_LAB'daki #250 kaydi) ve baskasina vermiyor.
+//   Leak'in ozu: heap manager "dolu" der, program "nerede bilmiyorum" der.
+//
+// 5.1 Sinav (04_stack&heapExam.cpp): hangi degisken nerede?
+//   int a = 10; float b = 5.5; int* ptr1 = new int(20);
+//   char c = 'X'; double* ptr2 = new double(7.8);
+//   Cevap: a, b, c, ptr1, ptr2 STACK'te; *ptr1 ve *ptr2 HEAP'te.
+//   ad      bolge   bayt
+//   ptr1    STACK   8      <- pointer (adres)
+//   *ptr1   HEAP    4      <- gosterdigi int
+//   ptr2    STACK   8      <- pointer (adres)
+//   *ptr2   HEAP    8      <- gosterdigi double (8 olmasi tesaduf)
+//   (Pointer neden hep 8: 15/00a, bolum 7.)
 
 namespace ikisibirden {
     // Dogru versiyon 1: fonksiyon icinde iade
@@ -309,59 +363,18 @@ namespace ikisibirden {
 }
 
 // =====================================================================
-// 6. UC KLASIK HATA  [CEKIRDEK]
+// 6. UC KLASIK HATA, STACK/HEAP GOZUYLE  [CEKIRDEK]
 // =====================================================================
-// Ucu de DERLENIR. Derleyici seni her zaman durdurmaz; bu yuzden
-// kurallari bilmek zorundasin. Hatali satirlar yorum halinde.
-//
-// 6.1 MEMORY LEAK: heap kutusunun son anahtarini kaybetmek.
-//   void sizdir() {
-//       int* p = new int(20);
-//       // delete p;  unutuldu
-//   }   // p olur, 20 heap'te kalir, kimse ulasamaz
-// Kursun cizimindeki pembe karalamalar bu: her cagri heap'te yeni bir
-// "olu" blok birakir. Bir kez olsa program kapaninca OS geri alir;
-// oyun dongusunde her karede olursa bellek dolar.
-//
-// 6.2 DANGLING POINTER / USE-AFTER-FREE: iade edilmis kutuyu kullanmak.
-//   int* p = new int(5);
-//   delete p;
-//   // cout << *p;   UB. VS Debug'da p = 0x8123 yapilir, aninda cokertir.
-//   //               Baska ortamda 5, cop ya da baskasinin verisi cikabilir.
-//   p = nullptr;      // cozum: iade ettikten sonra anahtari bosalt
-//
-// 6.3 STACK ADRESI DONDURMEK: olecek kutunun adresini disari vermek.
-//   int* yanlis() {
-//       int x = 5;      // x bu fonksiyonun frame'inde
-//       return &x;      // frame kalkinca x olur; adres bosa cikar
-//   }
-// HATA DEGIL, UYARI (g++):
-//   warning: address of local variable 'x' returned [-Wreturn-local-addr]
-// MSVC: C4172 (returning address of local variable or temporary).
-// Uyariyi her zaman hata gibi oku. Dogrusu: degeri dondur (return x;)
-// ya da gercekten heap gerekiyorsa new ile al ve anahtari ver (5. bolum).
-//
+// Bellek hatalarinin tamami 16/00c'de. Burada sadece her birinin hangi
+// BOLGEDE ne oldugu:
+//   hata              stack'te olan              heap'te olan
+//   leak              anahtar (p) } ile oldu      kutu "dolu" kaldi
+//   use-after-free    p eski adresi tutuyor       kutu iade edildi
+//   return &yerel     kutu frame ile oldu         (heap yok)
+// Kursun cizimindeki pembe karalamalar leak: her bar() cagrisi heap'te
+// yeni bir "olu" blok birakir.
 // Ortak soru, her pointer satirinda: "Bu adresin gosterdigi kutu su an
 // yasiyor mu, ve onu kim iade edecek?"
-
-namespace hatalar {
-    void demo()
-    {
-        cout << "--- 6. Hatalar (guvenli kisim) ---" << endl;
-        int* p = new int(5);
-        delete p;
-        p = nullptr;
-        if (p != nullptr)
-        {
-            cout << "  bu satir calismaz" << endl;
-        }
-        else
-        {
-            cout << "  p bosaltildi, dereference edilmedi" << endl;
-        }
-        cout << endl;
-    }
-}
 
 // =====================================================================
 // 7. NEDEN IKI BOLGE VAR? HIZ VE MALIYET  [ANLA]
@@ -497,7 +510,6 @@ int main()
     stackcalisir::demo();
     heapcalisir::demo();
     ikisibirden::demo();
-    hatalar::demo();
     modern::demo();
     return 0;
 }
