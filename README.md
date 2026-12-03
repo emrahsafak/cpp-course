@@ -20,4 +20,5 @@ This repository contains my exercises and projects while learning C++.
 - [lesson 13: TryCatch](lesson-13-trycatch/)
 - [lesson 14: CallbyValue&Referance](lesson-14-callbyvalue&referance/)
 - [lesson 15: Pointers](lesson-15-pointers/)
-- [lesson 16: Dynamic Memory Management](lesson-16-dynamicMemoryManagement/) 
+- [lesson 16: Dynamic Memory Management](lesson-16-dynamicMemoryManagement/)
+- [lesson 17: Concepts of Stack & Heap Memory](lesson-17-stack&heap/)
