@@ -22,10 +22,11 @@ using namespace std;
 //   9. Debug vs Release: neden Debug'da yakalaniyor?    [ANLA]
 //  10. Korunma kurallari ve modern araclar              [CEKIRDEK]
 //  11. Bellek boyalari ve hata kodlari                  [REFERANS]
+//  12. HEAP_LAB: deneylerin calisan programi            [ANLA]
 //
 // Okuma rotasi:
 //   1. gecis: 1 -> 2 -> 3 -> 4 -> 5 -> 10
-//   2. gecis: 6 -> 7 -> 8 -> 9
+//   2. gecis: 6 -> 7 -> 8 -> 9 -> 12 (kendin calistir)
 //   Asla ezberlenmez: 11
 //
 // Her seyi unutursan bu uc cumle kalsin:
@@ -37,7 +38,8 @@ using namespace std;
 //
 // Bu dosyada tehlikeli satirlar YORUM halinde. Kendin denemek istersen
 // tek tek ac, Visual Studio Debug x64'te calistir, sonra geri kapat.
-// Deneylerin tam programi: proje klasorundeki labs/HEAP_LAB.cpp.
+// Deneylerin tam programi bolum 12'de: main'deki HEAP_LAB_CALISTIR'i
+// true yap.
 //
 // Ders notu -> bu dosya:
 //   lesson-16-.../04_dynamicArray.cpp  -> 5, 7
@@ -307,10 +309,125 @@ namespace modern {
 //   C6001 (VS kod analizi)                    baslatilmamis bellek kullanimi
 //   -Wfree-nonheap-object (g++)               heap olmayan nesneyi delete
 
+// =====================================================================
+// 12. HEAP_LAB: DENEYLERIN CALISAN PROGRAMI  [ANLA]
+// =====================================================================
+// Bolum 6, 7 ve 8'deki ciktilari ureten programin kendisi. Varsayilan
+// olarak KAPALI, cunku bilerek undefined behavior yapiyor (dizinin
+// disini okuyor, istersen disina yaziyor). Acmak icin main'deki
+// HEAP_LAB_CALISTIR'i true yap. Sadece Visual Studio, Debug, x64'te
+// anlamli: boyalar (CD, FD, DD) ve HEAP CORRUPTION penceresi oradadir.
+// Onerilen girdi: n = 3, sayilar "1 2 3 4 5", sonra secim 0 / 1 / 2.
+//
+// yaz(): bir int'i hem ondalik hem hex basar. Boyalar bayt bayt ayni
+// desen oldugu icin hex'te taninir (CDCDCDCD). (unsigned int) cast'i
+// negatif sayinin bit desenini isaretsiz okur. hex / uppercase / dec
+// cout'un kalici ayarlari; sonda dec'e donulur.
+
+namespace heaplab {
+    void yaz(const char* etiket, int deger)
+    {
+        cout << etiket << dec << deger
+             << "   (hex: " << hex << uppercase << (unsigned int)deger << ")"
+             << dec << endl;
+    }
+
+    void calistir()
+    {
+        // DENEY 1: baslatilmamis heap dizisi (bolum 6)
+        cout << "=== DENEY 1: baslatilmamis heap dizisi ===" << endl;
+        int* bos = new int[3];
+        for (int i = 0; i < 3; i++)
+        {
+            cout << "bos[" << i << "] = ";
+            yaz("", bos[i]);
+        }
+        delete[] bos;
+        bos = nullptr;
+
+        int* sifir = new int[3]();
+        for (int i = 0; i < 3; i++)
+        {
+            cout << "sifir[" << i << "] = ";
+            yaz("", sifir[i]);
+        }
+        delete[] sifir;
+        sifir = nullptr;
+        cout << endl;
+
+        // DENEY 2: cin tamponu (bolum 8)
+        cout << "=== DENEY 2: dizi ve cin tamponu ===" << endl;
+        int n;
+        cout << "Dizi kac eleman olsun? ";
+        cin >> n;
+        int* p = new int[n];
+        cout << n << " sayi iste, ama bilerek " << n + 2
+             << " sayi yaz (fazlasi tamponda kalacak): ";
+        for (int i = 0; i < n; i++)
+        {
+            cin >> p[i];
+        }
+        int kalan1, kalan2;
+        cin >> kalan1 >> kalan2;
+        cout << "Tamponda bekleyen 1. sayi: " << kalan1 << endl;
+        cout << "Tamponda bekleyen 2. sayi: " << kalan2 << endl;
+        cout << endl;
+
+        // DENEY 3: dizinin oncesi, ici ve sonrasi (bolum 7.2) -- UB okuma
+        cout << "=== DENEY 3: dizinin oncesi, ici ve sonrasi ===" << endl;
+        for (int i = -2; i < n + 6; i++)
+        {
+            if (i == 0)
+            {
+                cout << "----- dizi burada BASLIYOR -----" << endl;
+            }
+            if (i == n)
+            {
+                cout << "----- dizi burada BITTI -----" << endl;
+            }
+            cout << "*(p + " << i << ") adres " << (p + i) << " : ";
+            yaz("", *(p + i));
+        }
+        cout << endl;
+
+        // DENEY 4: dizinin disina yazmak (bolum 7.3) -- UB yazma
+        cout << "=== DENEY 4: dizinin disina YAZMAK ===" << endl;
+        cout << "1 = dizinin hemen ARKASINA 99 yaz (overflow), sonra delete[]" << endl;
+        cout << "2 = dizinin hemen ONUNE 99 yaz (underflow), sonra delete[]" << endl;
+        cout << "0 = normal sekilde delete[] yap" << endl;
+        cout << "Secim: ";
+        int secim;
+        cin >> secim;
+        if (secim == 1)
+        {
+            *(p + n) = 99;
+            cout << "*(p + n) artik: ";
+            yaz("", *(p + n));
+            cout << "Simdi delete[] cagriliyor..." << endl;
+        }
+        else if (secim == 2)
+        {
+            *(p - 1) = 99;
+            cout << "*(p - 1) artik: ";
+            yaz("", *(p - 1));
+            cout << "Simdi delete[] cagriliyor..." << endl;
+        }
+        delete[] p;          // VS Debug burada iki nobetciyi de kontrol eder
+        p = nullptr;
+        cout << "Program sorunsuz bitti." << endl;
+    }
+}
+
 int main()
 {
     cifte::demo();
     modern::demo();
+
+    const bool HEAP_LAB_CALISTIR = false;   // deneyler icin true yap (bolum 12)
+    if (HEAP_LAB_CALISTIR)
+    {
+        heaplab::calistir();
+    }
     return 0;
 }
 
