@@ -9,6 +9,7 @@
 //   3. SIKLAR   : her sik neden dogru ya da yanlis
 //   4. DENEYLER : (a) soru kodunun guvenli hali: adres kopyasini gosterir
 //                 (b) tek satir degisikligi: nesneyi kopyalayan hali
+//   5. ARKA PLAN: new / delete'in icinde ne doner, ikinci delete NEDEN coker
 //
 //   Bu dosya SADECE quiz analizidir. Arkasindaki konu (shallow copy / deep
 //   copy) ayri bir konu notunda islenecek.
@@ -142,6 +143,16 @@ void soruKodu() {
 // iki ogrenci var" olur. Dogru ilk adim her "=" satirinda solun TIPINE
 // bakmak: Ogrenci mi, Ogrenci* mi?
 
+// ----------------------------------------------------------------------------
+// 4. DENEYLER
+// ----------------------------------------------------------------------------
+//
+//   pogrenci2 = pogrenci1;     adres kopyasi  -> 1 nesne, 2 pointer -> sonda double delete
+//   *pogrenci2 = *pogrenci1;   nesne kopyasi  -> 2 nesne            -> 101 Ahmet / 102 Mehmet
+//
+// Yildiz ("*") pointer'in onune gelince "gosterdigi nesne" demektir (18/07);
+// iki tarafa da yildiz koyunca iki NESNE arasinda kopya olur.
+
 namespace s4
 {
 	// (a) Soru kodunun guvenli hali: ayni adim, ama double delete yok.
@@ -203,14 +214,75 @@ namespace s4
 }
 
 // ----------------------------------------------------------------------------
-// 4. DENEYLERIN OZETI
+// 5. ARKA PLAN: new / delete'IN ICINDE NE DONER, IKINCI delete NEDEN COKER
 // ----------------------------------------------------------------------------
 //
-//   pogrenci2 = pogrenci1;     adres kopyasi  -> 1 nesne, 2 pointer -> sonda double delete
-//   *pogrenci2 = *pogrenci1;   nesne kopyasi  -> 2 nesne            -> 101 Ahmet / 102 Mehmet
+// (Olcumler g++ / glibc 2.39 uzerinde yapildi. Mekanizma her derleyicide
+// benzerdir, ayrintilar degisir; Visual Studio Debug'in kendi koruma
+// desenleri icin 16/003'e bak.)
 //
-// Yildiz ("*") pointer'in onune gelince "gosterdigi nesne" demektir (18/07);
-// iki tarafa da yildiz koyunca iki NESNE arasinda kopya olur.
+// "new Ogrenci" iki is yapar:
+//   1) operator new, bellek yoneticisinden (allocator) sizeof(Ogrenci)
+//      buyuklugunde bir blok ister. Allocator ya kendi serbest listesinden
+//      hazir bir blok verir ya da heap'i buyutur.
+//   2) Blok geldikten sonra constructor calisir (string kendini kurar).
+//   Sana blogun adresi doner.
+//
+// "delete p" ayni iki isi TERS SIRADA yapar:
+//   1) Destructor calisir: string, kendi ayri heap bellegi varsa onu geri verir.
+//   2) operator delete blogu allocator'a geri verir. Allocator blogu SILMEZ ve
+//      sifirlamaz; "bos" diye kendi serbest listesine ekler. Bunu yaparken
+//      kendi kayit bilgisini (listede sonraki blok + "bu blok serbest"
+//      isareti) blogun ICINE, ilk baytlarina yazar.
+//   p degismez: hala ayni adresi tutar ama blok artik senin degildir.
+//
+// Ogrenci'nin bellekteki yerlesimi (g++, x64): sizeof(Ogrenci) = 40 bayt
+//
+//   bayt  0- 3 : ogrenciNo (int)
+//   bayt  4- 7 : dolgu (padding, string 8'in katinda baslamak zorunda)
+//   bayt  8-15 : string'in harf pointer'i (harfler nerede?)
+//   bayt 16-23 : string'in uzunlugu
+//   bayt 24-39 : string'in ic tamponu: kisa isimler ("Mehmet") burada durur,
+//                o durumda harf pointer'i bu tamponu gosterir
+//
+// OLCUM (delete oncesi ve sonrasi ayni blogun 40 bayti karsilastirildi):
+//   bayt  0- 7 : DEGISTI  -> allocator buraya "listedeki sonraki serbest blok"
+//                            adresini yazdi
+//   bayt  8-15 : DEGISTI  -> allocator buraya "bu blok serbest" isaretini yazdi;
+//                            bu, string'in harf pointer'inin tam yeri
+//   bayt 16-39 : ayni
+//   Silinmeden once harf pointer'i nesnenin kendi tamponunu (bayt 24)
+//   gosteriyordu; silindikten sonra baska bir yeri gosteriyor.
+//   (Serbest bellegi okumak undefined behavior'dur; bu olcum yalniz deney icin
+//   yapildi, bu dosyanin kodunda yoktur.)
+//
+// Ikinci delete'in sonucu, struct'in icinde NE OLDUGUNA gore degisir:
+//
+//   struct Duz { int n; };     // string yok, destructor'un yapacagi is yok
+//     Duz* a = new Duz;  delete a;  delete a;
+//     Ikinci delete dogrudan allocator'a gider. Allocator, bayt 8-15'teki
+//     "serbest" isaretini gorur ve durdurur:
+//       free(): double free detected in tcache 2   (program abort olur)
+//
+//   struct Ogrenci { int ogrenciNo; string isim; };   // quiz'deki
+//     Ikinci delete ONCE destructor'u calistirir, allocator'a hic sira gelmez.
+//     String destructor'u kendi harf pointer'ina (bayt 8-15) bakar:
+//       "kendi tamponumu mu gosteriyor?"  ->  hayir (allocator ezdi)
+//       "o zaman harfler heap'te, geri vereyim"  ->  ezilmis adresi siler
+//     Bu adres gercek bir heap blogu degildir; cokme olur:
+//       Segmentation fault
+//
+// Sonuc: ayni hata ("iki kez delete") struct'in icerigine ve allocator'in o
+// anki durumuna gore bazen net hata mesaji, bazen segfault, bazen sessiz gecis
+// uretir. C++ standardinin "undefined behavior" demesinin sebebi budur: ne
+// olacagini kod degil, o anda bellekte ne yazdigi belirler.
+//
+// Quiz'e bagla:
+//   - "pogrenci2 = pogrenci1;" satirinda B'nin adresi kayboldu. B icin delete
+//     hic cagrilmayacak; allocator B'nin artik kullanilmadigini bilemez: leak.
+//   - "delete pogrenci1;" A'yi serbest listeye koyar ve bayt 0-15'i ezer.
+//     "delete pogrenci2;" ayni A icin destructor'u calistirir: yukaridaki
+//     string mekanizmasi ile cokme.
 
 int main()
 {
