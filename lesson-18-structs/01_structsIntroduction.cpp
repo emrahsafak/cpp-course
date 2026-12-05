@@ -203,9 +203,10 @@ namespace bolum5
         y.ort = 1.00;
 
         std::cout << "  x: " << x.ad << " " << x.ort << '\n';   // degismedi
-        std::cout << "  y: " << y.ad << " " << y.ort << '\n';
-        std::cout << "  &x != &y ? " << std::boolalpha
-                  << (&x != &y) << std::noboolalpha << '\n';
+        std::cout << "  y: " << y.ad << " " << y.ort << '\n';   
+        std::cout << "  &x != &y ? " << std::boolalpha          //std::cout << (&x != &y); // 1    (adresler farklı: doğru)
+                  << (&x != &y) << std::noboolalpha << '\n';    //std::cout << (&x == &y); // 0    (adresler aynı değil: yanlış)
+                                                                //std::cout << std::boolalpha << (&x != &y);  // true
     }
 }
 
