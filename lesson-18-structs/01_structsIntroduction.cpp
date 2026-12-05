@@ -121,11 +121,12 @@ namespace bolum3
     void demo()
     {
         std::cout << "[3] Ilk deger verme\n";
-        Ogrenci a;                       // tamami varsayilan
+        Ogrenci a;                       // tamami varsayilan / tanimlarken varsayilan degerlerini vermezsen cop deger atar.
         Ogrenci b{"Ayse", 101, 3.45};    // sirayla: ad, no, ort
         Ogrenci c{"Mehmet"};             // no=0, ort=0.0
-        Ogrenci d{};                     // tamami varsayilan
+        Ogrenci d{};                     // tamami varsayilan / tanimlarken varsayilan deger atamasan bile varsayilan baslatir.
 
+        
         ogrenciYaz(a);
         ogrenciYaz(b);
         ogrenciYaz(c);
