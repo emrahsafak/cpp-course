@@ -71,6 +71,16 @@ using namespace std;
 // Sadece dizi elemanlarinin yan yana olmasi garantidir. Ayri ayri
 // tanimlanan degiskenlerin arasina derleyici bosluk koyabilir, sirasini
 // degistirebilir.
+// Boslugun sebebi ALIGNMENT (hizalama): bir int'in adresi 4'un, bir
+// double'in adresi 8'in kati olmak zorundadir (x64). CPU hizali bir kutuyu
+// tek erisimde okur. char'dan sonra int gelirse aradaki 3 bayt bos kalir.
+// (Struct'larda sizeof'un beklenenden buyuk cikmasinin sebebi de bu.)
+//
+// TUZAK: adres yazdirmak. cout << &x adres basar, ama cout << &c (c bir
+// char) BASMAZ: cout char* gorunce onu bir yazi (C-string) sanar ve '\0'
+// bulana kadar bellegi okur -> cop karakterler, UB. Pointer'in turu,
+// cout'un o adresi nasil YORUMLAYACAGINI da belirler (bkz. 7).
+// Cozum: adresi turu olmayan bir adrese cevir: static_cast<const void*>(&c).
 //
 // sizeof(T): bir T kac bayt kaplar? Tahmin etme, olc (bkz. 14).
 
@@ -85,6 +95,8 @@ namespace bellek {
              << ", sizeof(char) = " << sizeof(c)
              << ", sizeof(double) = " << sizeof(d) << endl;
         cout << "  x'in adresi: " << &x << endl;
+        // cout << &c;   UB: char* bir yazi sanilir
+        cout << "  c'nin adresi: " << static_cast<const void*>(&c) << endl;
 
         int arr[3] = { 1, 2, 3 };
         for (int i = 0; i < 3; i++)
@@ -117,7 +129,7 @@ namespace bellek {
 //      int olarak okununca 0xCCCCCCCC = -858993460. Bir uyari boyasi;
 //      hata kodu degil. Release'de yok.
 //
-// SENIN DENEYIN (video 76): int x tek bir degiskenken *(p + 1) okudun.
+// DENEY (video 76): int x tek bir degiskenken *(p + 1) okudun.
 //   VS ciktisi: -858993460  -> x'in yanindaki 4 bayt kimsenin degil,
 //   Debug boyasi okundu. Ayni satir g++ ile rastgele sayilar basti:
 //   sonuc ortama bagli = undefined behavior.
@@ -238,6 +250,11 @@ namespace baglam {
 //   *p    -> kac bayt okunacak, nasil yorumlanacak (int* 4, double* 8)
 //   p + 1 -> kac bayt ilerlenecek (02'de)
 //
+// sizeof(*ptr1) neden guvenli? sizeof operandini CALISTIRMAZ. Sonuc
+// derleme aninda sadece TURDEN hesaplanir (bkz. 4): *ptr1'in turu int ->
+// 4. Bu yuzden ptr1 nullptr olsa bile sizeof(*ptr1) UB degildir; *ptr1'i
+// gercekten okumak ise UB olurdu.
+//
 // Neden double* p = &intDegisken; derlenmez?
 //   double d = 13;      DEGER donusumu: bitler yeni formata yeniden yazilir.
 //   double* p = &i;     AYNI bayt'lari baska tur gibi OKUMAK olurdu.
@@ -258,6 +275,8 @@ namespace boyut {
         ptr2 = &d;
         cout << "  sizeof(ptr1) = " << sizeof(ptr1) << ", sizeof(*ptr1) = " << sizeof(*ptr1) << endl;
         cout << "  sizeof(ptr2) = " << sizeof(ptr2) << ", sizeof(*ptr2) = " << sizeof(*ptr2) << endl;
+        int* bos = nullptr;
+        cout << "  bos nullptr, sizeof(*bos) = " << sizeof(*bos) << " (hic okunmadi)" << endl;
         // x64: 8 4 / 8 8. *ptr2'nin 8 olmasi tesaduf: double da 8 bayt.
         cout << endl;
     }
@@ -296,8 +315,12 @@ namespace okhedef {
 // =====================================================================
 // - int* p;  icinde cop bir adres var. Atanmadan *p kullanmak = UB.
 //   Tanimlarken bagla: int* p = &x;  hedef yoksa: int* p = nullptr;
-// - nullptr'i dereference etmek ongorulebilir sekilde cokertir; cop
-//   adres ise sessizce baska bir seyi bozabilir. Bu yuzden nullptr iyi.
+// - nullptr'i dereference etmek de UB'dir. Pratikte genelde coker (isletim
+//   sistemi 0 civarindaki sayfayi hic map etmez, erisim donanimda yakalanir)
+//   ama garanti yok: optimizer "*p yapildiysa p null olamaz" diye sonraki
+//   if (p == nullptr) kontrolunu silebilir.
+//   nullptr'in asil avantaji COKMESI degil, KONTROL EDILEBILMESI:
+//   if (p != nullptr) *p = 5;  -> cop adres boyle yakalanamaz.
 // - NULL eski C makrosu (0). Modern C++: nullptr (tur guvenli).
 // - TUZAK: int* a, b;  sadece a pointer, b siradan int.
 //   * degiskene yapisir, ture degil. Kural: satir basina tek pointer.
@@ -310,6 +333,23 @@ namespace okhedef {
 // TAKILDIGIN YER: ptr++ satirina "tanimlama" dedin.
 // OTURTAN: TANIMLAMA degiskeni yaratir (int* ptr = arr;). ATAMA var
 //          olana yeni deger yazar (ptr++, p = &x).
+
+namespace baslatma {
+    void demo()
+    {
+        cout << "--- 9. int* a, b tuzagi ---" << endl;
+        int* a, b;   // a: int*, b: int
+        a = nullptr;
+        b = 0;
+        cout << "  sizeof(a) = " << sizeof(a) << ", sizeof(b) = " << sizeof(b) << endl;   // 8 4
+        if (a != nullptr)
+        {
+            *a = 5;   // nullptr ise buraya hic girilmez
+        }
+        cout << "  a nullptr, kontrol sayesinde dokunulmadi; b = " << b << endl;
+        cout << endl;
+    }
+}
 
 // =====================================================================
 // 10. FONKSIYONA GONDERMEK: VALUE, POINTER, REFERENCE  [CEKIRDEK]
@@ -371,8 +411,6 @@ namespace gonderim {
 //   // int* p = &4;
 //   // HATA (g++): lvalue required as unary '&' operand
 //   Kutusu olmayanin adresi de alinamaz. Ayni sebep.
-//
-// (Bunu daha once ogrenip unutmustun; kutu modeli tekrar oturttu.)
 
 // =====================================================================
 // 12. CONST VE POINTER  [CEKIRDEK]
@@ -447,7 +485,7 @@ namespace sabit {
 //   int a = 1;  int b = 2;  int* p = &a;
 //   *p = 10;  p = &b;  *p = 20;  p = &a;
 //   cout << *p << " " << a << " " << b;
-//   Cevap: 10 10 20 (ilk denemede dogru yaptin).
+//   Cevap: 10 10 20.
 
 namespace iz {
     void demo()
@@ -501,10 +539,11 @@ int main()
     baglam::demo();
     boyut::demo();
     okhedef::demo();
+    baslatma::demo();
     gonderim::demo();
     sabit::demo();
     iz::demo();
     return 0;
 }
 
-// COMPILE: g++ -std=c++17 -Wall -Wextra 01_memory_and_pointers.cpp -o program
+// COMPILE: g++ -std=c++17 -Wall -Wextra "001_detailedMemory&Pointers.cpp" -o program
