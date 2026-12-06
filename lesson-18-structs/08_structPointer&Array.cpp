@@ -427,45 +427,63 @@ namespace s9
 
 namespace s10
 {
-	void yazdir(const Ogrenci* dizi, int n)
+	// Pointer ile dolasma. n = 2 icin bellek:
+	//
+	//   dizi + 0  -> Ali      (yazdir)
+	//   dizi + 1  -> Kaan     (yazdir)
+	//   dizi + 2  -> BITIS    (= dizi + n; p buraya gelince dur, ICINE BAKMA)
+	//
+	// Son eleman dizi + (n-1)'dedir; dizi + n dizinin bittigi yer.
+	// "p != dizi + n" = "p henuz dizinin sonuna gelmedi".
+	// ++p 1 bayt degil 1 ELEMAN (sizeof(Ogrenci) bayt) ilerler.
+	//
+	// Ayni dongunun indeksli hali:
+	//   i = 0        <->  p = dizi
+	//   i < n        <->  p != dizi + n
+	//   ++i          <->  ++p
+	//   dizi[i].isim <->  p->isim      (dizi[i] NESNE -> nokta, p ADRES -> ok)
+	void yazdir(const Ogrenci* dizi, int n)                // const: sadece okur, degistiremez
 	{
 		cout << " Ogrenci Bilgileri:\n";
-		for (const Ogrenci* p = dizi; p != dizi + n; ++p)
-			cout << " " << p->ogrenciNo << " " << p->isim << " " << p->notOrtlama << '\n';
+		for (const Ogrenci* p = dizi;                      // p ilk ogrencinin adresiyle baslar
+		     p != dizi + n;                                // sona (dizi + n) gelmediyse devam
+		     ++p)                                          // p bir sonraki ogrenciye kayar
+			cout << " " << p->ogrenciNo << " " << p->isim   // p adres oldugu icin -> kullanilir
+			     << " " << p->notOrtlama << '\n';
 	}
 
 	double ortalama(const Ogrenci* dizi, int n)
 	{
-		if (n <= 0) return 0.0;
+		if (n <= 0) return 0.0;                            // 0'a bolmeyi engelle
 		double toplam = 0;
 		for (int i = 0; i < n; ++i)
-			toplam += dizi[i].notOrtlama;
+			toplam += dizi[i].notOrtlama;                  // dizi[i] nesne -> nokta
 		return toplam / n;
 	}
 
-	void program(istream& in)    // klavyeden: program(cin);
+	void program(istream& in)                              // klavyeden: program(cin);
 	{
 		int n = 0;
 		cout << " Kac ogrenci kaydedilecek: ";
-		if (!(in >> n) || n <= 0)
+		if (!(in >> n) || n <= 0)                          // okuma basarisiz ya da n gecersiz
 		{
 			cout << "\n Gecersiz sayi, program bitti.\n";
-			return;
+			return;                                        // new'den ONCE cikiyoruz: leak yok
 		}
-		in.ignore(numeric_limits<streamsize>::max(), '\n');
+		in.ignore(numeric_limits<streamsize>::max(), '\n'); // n'den kalan '\n'i at
 
-		Ogrenci* ogrenciler = new Ogrenci[n];
+		Ogrenci* ogrenciler = new Ogrenci[n];              // heap'te n ogrenci, varsayilan degerli
 
-		int okunan = 0;
-		while (okunan < n && ogrenciOku(in, ogrenciler[okunan]))
-			++okunan;
+		int okunan = 0;                                    // basariyla okunan ogrenci sayisi
+		while (okunan < n && ogrenciOku(in, ogrenciler[okunan])) // yer var VE okuma basarili
+			++okunan;                                      // ise bir sonrakine gec
 
 		cout << '\n';
-		yazdir(ogrenciler, okunan);
+		yazdir(ogrenciler, okunan);                        // n degil okunan: bos olanlari yazma
 		cout << " Ortalama: " << ortalama(ogrenciler, okunan) << '\n';
 
-		delete[] ogrenciler;
-		ogrenciler = nullptr;
+		delete[] ogrenciler;                               // new[] <-> delete[]
+		ogrenciler = nullptr;                              // dangling kalmasin
 	}
 
 	void demo()
@@ -473,15 +491,15 @@ namespace s10
 		cout << "\n--- 10. Ders programi ---\n";
 
 		istringstream tam("2\n101\nAli Kaya\n77\n105\nKaan Kara\n85.7\n");
-		program(tam);
+		program(tam);                                      // 2 ogrenci, tam
 
 		cout << "\n[3 denildi, 1 ogrenci girildi]\n";
 		istringstream eksik("3\n101\nAli Kaya\n77\n");
-		program(eksik);
+		program(eksik);                                    // okunan = 1, sadece Ali yazilir
 
 		cout << "\n[gecersiz girdi]\n";
 		istringstream gecersiz("abc\n");
-		program(gecersiz);
+		program(gecersiz);                                 // in >> n basarisiz, new cagrilmaz
 	}
 }
 
