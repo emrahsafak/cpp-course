@@ -1,39 +1,24 @@
-// ============================================================================
-// STRUCT DIZISI + POINTER: new Ogrenci[n] / delete[]   (heap'te struct dizisi)
-// ============================================================================
+// STRUCT DIZISI + POINTER: new Ogrenci[n] / delete[]
 //
-// 0. HARITA VE OKUMA ROTASI
+// HARITA
+//   1. new Ogrenci  vs  new Ogrenci[n]  vs  Ogrenci s[5]
+//   2. new Ogrenci[n] ne yapar? (ardisik blok, baslangic degerleri)
+//   3. Eleman erisimi: o[i].x  ve  (o + i)->x
+//   4. Bellek resmi: stack'te pointer, heap'te blok, string'in kendi bellegi
+//   5. delete[] ve destructor sayisi
+//   6. Fonksiyona gecirme: pointer + n
+//   7. Girdi: cin >>, ignore, getline
+//   8. new basarisiz olursa, n <= 0
+//   9. Modern karsilik: vector
+//  10. Ders programi (hepsi bir arada)
 //
-//   1. [ANLA]      Kavram ciftleri: new vs new[], tek nesne vs dizi, stack vs heap dizi
-//   2. [CEKIRDEK]  new Ogrenci[n]: ne olur, baslangic degerleri, ardisik bellek
-//   3. [CEKIRDEK]  Eleman erisimi: o[i].x ile (o+i)->x ve nokta/ok kurali
-//   4. [ANLA]      Bellek resmi: stack'te pointer, heap'te blok, string'in kendi bellegi
-//   5. [CEKIRDEK]  delete[]: eslesme kurali ve yikici (destructor) sayisi
-//   6. [CEKIRDEK]  Fonksiyonlara gecirme: pointer + n, sizeof tuzagi, const
-//   7. [CEKIRDEK]  Girdi: cin >>, ignore, getline (hangi ignore gerekli?)
-//   8. [CEKIRDEK: 8.1-8.2 | REFERANS: 8.3]  new basarisiz olursa, n <= 0, nothrow
-//   9. [ANLA]      Sahiplik riski ve modern karsilik: vector
-//  10. [CEKIRDEK]  Ders programinin bastan kurulmus hali (hepsi bir arada)
+// UNUTURSAN SUNLARI TUT
+//   a) new T[n] ile alinan blok delete[] ile geri verilir (n = 1 olsa bile).
+//   b) o[i] bir NESNE (nokta kullan), o + i bir ADRES (ok kullan).
+//   c) Pointer dizinin boyunu bilmez: fonksiyona n'i de gonder.
 //
-//   OKUMA ROTASI
-//   - 1. gecis: [CEKIRDEK] zinciri (2, 3, 5, 6, 7, 8.1-8.2, 10). Kod yazmak
-//     icin bu kadari yeter; burada durabilirsin.
-//   - 2. gecis: [ANLA] zinciri (1, 4, 9). Bir kere oku, anla, ezberleme.
-//   - Ezberlenmez: [REFERANS] (8.3: nothrow).
-//   - Unutursan sunlari tut:
-//       a) new T[n] ile alinan blok delete[] ile geri verilir. Tek eleman bile olsa.
-//       b) p[i] bir NESNEdir (nokta), p+i bir ADRESTIR (ok). Ikisini karistirma.
-//       c) Fonksiyon dizinin boyunu bilmez: pointer'in yaninda n de gonder.
-//   - Takilirsan: okumayi birak, 5 satirlik kod yaz, derleyicinin mesajini oku.
-//
-//   Onceki derslerle baglanti:
-//     15/002  dizi-pointer iliskisi (decay, p+1 = bir eleman ilerler)
-//     16/001  new / delete / delete[] temelleri
-//     16/003  bellek hatalari (leak, double delete, delete vs delete[])
-//     18/06   struct dizisinin fonksiyona gonderilmesi (size ayri parametre)
-//     18/07   struct pointer: . ve ->, nullptr, const Ogrenci*
-//
-// ============================================================================
+// Baglanti: 15/002 (dizi-pointer), 16/001 (new/delete), 16/003 (bellek
+// hatalari), 18/06 (struct dizisi + size), 18/07 (. ve ->, const Ogrenci*)
 
 #include <iostream>
 #include <string>
@@ -41,72 +26,55 @@
 #include <limits>
 #include <new>
 #include <vector>
-#include <cstddef>
 #include <cstdint>
 using namespace std;
 
-// Dersin struct'i. Uc alanin hepsinde varsayilan deger / bos string var.
 struct Ogrenci
 {
 	int ogrenciNo = 0;
-	string isim;
+	string isim;            // string kendiliginden bos baslar
 	double notOrtlama = 0;
 };
 
-// Varsayilan degeri OLMAYAN struct (bolum 2'deki tuzak icin).
-struct Nokta
+struct Nokta                // varsayilan degeri YOK (bolum 2'deki tuzak)
 {
 	int x;
 	int y;
 };
 
 // ----------------------------------------------------------------------------
-// 1. KAVRAM CIFTLERI  [ANLA]
+// 1. UC KAVRAM CIFTI
 // ----------------------------------------------------------------------------
 //
-// Cift 1: new Ogrenci   vs   new Ogrenci[n]
-//   new Ogrenci      -> heap'te TEK bir Ogrenci nesnesi. Geri ver: delete p;
-//   new Ogrenci[n]   -> heap'te yan yana n tane Ogrenci. Geri ver: delete[] p;
-//   Iki durumda da donen sey Ogrenci* tipindedir. Pointer'in tipine bakarak
-//   "bu tek mi, dizi mi?" ayirt EDILEMEZ. Hangisi oldugunu SEN bilirsin ve
-//   delete / delete[] secimini ona gore yaparsin.
+// new Ogrenci      -> heap'te TEK nesne      -> delete p;
+// new Ogrenci[n]   -> heap'te n nesne yan yana -> delete[] p;
+//   Ikisi de Ogrenci* dondurur. Pointer'a bakip "tek mi, dizi mi?"
+//   anlasilmaz; bunu SEN bilirsin.
 //
-// Cift 2: stack dizisi   vs   heap dizisi
-//   Ogrenci s[5];            boyut DERLEME ZAMANINDA sabit; stack'te; kendi kendine biter.
-//   new Ogrenci[n];          boyut CALISMA ZAMANINDA belli olur; heap'te; sen silersin.
-//   "Ogrenci s[n];" (n degisken) standart C++ degildir. g++ bunu uzanti olarak
-//   kabul edebilir, Visual Studio (MSVC) reddeder. Boyutu kullanici
-//   belirleyecekse yol new[] (ya da bolum 9'daki vector) olur.
-//     g++ -pedantic ile:  warning: ISO C++ forbids variable length array 'arr' [-Wvla]
+// Ogrenci s[5];     boyut derleme zamaninda sabit, stack'te, kendisi biter.
+// new Ogrenci[n];   boyut calisma zamaninda belli, heap'te, SEN silersin.
+//   "Ogrenci s[n];" (n degisken) standart C++ degil. g++ kabul edebilir,
+//   Visual Studio reddeder:
+//     g++ -pedantic: warning: ISO C++ forbids variable length array [-Wvla]
 //
-// Cift 3: dizinin adi   vs   dizinin boyu
-//   Ogrenci* o = new Ogrenci[n];  -> o sadece ILK elemanin adresini tutar.
-//   Eleman sayisi pointer'in icinde YOKTUR. n'i sen ayri bir degiskende saklarsin.
-//   (Bolum 6 bunun sonucunu gosterir.)
+// Ogrenci* o = new Ogrenci[n];
+//   o sadece ILK elemanin adresidir. Eleman sayisi o'nun icinde YOK.
 
 // ----------------------------------------------------------------------------
-// 2. new Ogrenci[n]  [CEKIRDEK]
+// 2. new Ogrenci[n] NE YAPAR?
 // ----------------------------------------------------------------------------
 //
-// new Ogrenci[n] su isleri yapar:
 //   1) heap'ten n * sizeof(Ogrenci) bayt'lik TEK ardisik blok ayirir,
-//   2) bloktaki her elemani sirayla olusturur (constructor calisir),
-//   3) ilk elemanin adresini Ogrenci* olarak verir.
+//   2) her elemani olusturur (varsayilan degerler yazilir),
+//   3) ilk elemanin adresini dondurur.
 //
-// Constructor calistigi icin varsayilan degerler (ogrenciNo = 0, notOrtlama = 0,
-// isim bos string) HER ELEMANDA gecerlidir. Boylece "doldurmadan okudum" hatasi
-// zararsiz bir 0 / bos string verir.
-//
-// Tuzak: Nokta gibi varsayilan degeri olmayan bir struct'ta durum farklidir.
-//   new Nokta[3]     -> x ve y BELIRSIZ (copluk). Okumak undefined behavior.
-//   new Nokta[3]()   -> hepsi 0.   (ayni sey: new Nokta[3]{})
-//   Kural: yeni alinan bellegi doldurmadan okuma; emin degilsen {} ile sifirla.
+// Ogrenci'de varsayilan degerler var: doldurmadan okursan 0 / bos string gorursun.
+// Nokta'da yok:
+//   new Nokta[3]     -> x, y COPLUK. Okumak undefined behavior.
+//   new Nokta[3]{}   -> hepsi 0.
 
 namespace s2
 {
-	// Iki adres ayni mi? (karsilastirmayi parametreler uzerinden yaptiriyoruz)
-	bool ayniAdres(const Ogrenci* a, const Ogrenci* b) { return a == b; }
-
 	void demo()
 	{
 		cout << "\n--- 2. new Ogrenci[n] ---\n";
@@ -119,27 +87,21 @@ namespace s2
 			cout << "  [" << i << "] no=" << o[i].ogrenciNo
 			     << " isim=[" << o[i].isim << "] not=" << o[i].notOrtlama << '\n';
 
-		o[0].ogrenciNo = 101; o[0].isim = "Ali Kaya";  o[0].notOrtlama = 77;
-		o[1].ogrenciNo = 105; o[1].isim = "Kaan Kara"; o[1].notOrtlama = 85.7;
-
-		// Ardisik bellek: komsu iki eleman arasindaki bayt farki sizeof(Ogrenci).
+		// Ardisik mi? Iki komsu elemanin adres farki = sizeof(Ogrenci)
+		// (char* yapiyoruz ki fark BAYT cinsinden ciksin; Ogrenci* farki 1 cikar)
 		const char* a0 = reinterpret_cast<const char*>(&o[0]);
 		const char* a1 = reinterpret_cast<const char*>(&o[1]);
 		cout << "sizeof(Ogrenci) = " << sizeof(Ogrenci)
 		     << ", &o[1] - &o[0] = " << (a1 - a0) << " bayt\n";
-		int k = 1;
-		cout << "(o + k) ve &o[k] ayni adres mi? (k = 1) " << (ayniAdres(o + k, &o[k]) ? "evet" : "hayir") << '\n';
-
 		delete[] o;
 
-		// Baslangic degerlerini baslangicta vermek: kisa liste, kalanlar varsayilan.
+		// Baslangic listesi: verilmeyen elemanlar varsayilan kalir
 		Ogrenci* l = new Ogrenci[3]{ {1, "Ali", 80.0}, {2, "Veli", 70.5} };
 		cout << "Liste ile: " << l[0].isim << ", " << l[1].isim
-		     << ", ucuncu eleman no=" << l[2].ogrenciNo << '\n';
+		     << ", ucuncu no=" << l[2].ogrenciNo << '\n';
 		delete[] l;
 
-		// Varsayilan degeri olmayan struct: () / {} sifirlar.
-		Nokta* np = new Nokta[3]{};
+		Nokta* np = new Nokta[3]{};      // {} sifirlar
 		cout << "Nokta{} ile: x=" << np[0].x << " y=" << np[0].y << '\n';
 		// Nokta* kotu = new Nokta[3];   // x, y belirsiz; OKUMA.
 		delete[] np;
@@ -147,29 +109,21 @@ namespace s2
 }
 
 // ----------------------------------------------------------------------------
-// 3. ELEMAN ERISIMI: NOKTA MI, OK MU?  [CEKIRDEK]
+// 3. ELEMAN ERISIMI: NOKTA MI, OK MU?
 // ----------------------------------------------------------------------------
 //
-// Ogrenci* o = new Ogrenci[n];
+//   o[i]       -> i. elemanin KENDISI (Ogrenci)    -> o[i].isim
+//   o + i      -> i. elemanin ADRESI  (Ogrenci*)   -> (o + i)->isim
+//   *(o + i)   -> o[i] ile ayni                    -> (*(o + i)).isim
+//   o->isim    -> o[0].isim
 //
-//   o[i]        -> i. elemanin KENDISI (bir Ogrenci nesnesi)    -> o[i].isim
-//   o + i       -> i. elemanin ADRESI (bir Ogrenci*)             -> (o + i)->isim
-//   *(o + i)    -> o[i] ile ayni sey (o[i] tam olarak budur)     -> (*(o + i)).isim
-//   o->isim     -> (*o).isim, yani 0. eleman (o[0].isim)
+// KURAL: "." nesneye, "->" adrese uygulanir. ONCE TIPE BAK.
 //
-// Kural (tek cumle): "." nesneye, "->" adrese uygulanir.
-// [] isaretcinin icinden gectigi icin (o[i] = *(o+i)) sonucu zaten NESNEdir.
-// Bu yuzden dizi + [] ile "->" kullanilmaz.
-//
-//   HATA (g++):   cout << o[0]->isim;
+//   cout << o[0]->isim;
 //     error: base operand of '->' has non-pointer type 'Ogrenci'
-//   HATA (g++):   Ogrenci* p = o;  cout << p.isim;
+//   Ogrenci* p = o;  cout << p.isim;
 //     error: request for member 'isim' in 'p', which is of pointer type
 //     'Ogrenci*' (maybe you meant to use '->' ?)
-//
-// Hangisini kullanmali? o[i].alan okunakli ve dizi mantigini gosterir; cogu
-// zaman bu yazilir. (o + i)-> daha cok bir pointer'i elinde dolastirirken
-// ("Ogrenci* p = o + 2;" gibi) gerekir.
 
 namespace s3
 {
@@ -182,52 +136,46 @@ namespace s3
 		o[1].isim = "Veli";
 		o[2].isim = "Ayse";
 
-		cout << "o[1].isim          = " << o[1].isim << '\n';
-		cout << "(o + 1)->isim      = " << (o + 1)->isim << '\n';
-		cout << "(*(o + 1)).isim    = " << (*(o + 1)).isim << '\n';
-		cout << "o->isim (0. eleman)= " << o->isim << '\n';
+		cout << "o[1].isim       = " << o[1].isim << '\n';
+		cout << "(o + 1)->isim   = " << (o + 1)->isim << '\n';
+		cout << "(*(o + 1)).isim = " << (*(o + 1)).isim << '\n';
+		cout << "o->isim         = " << o->isim << '\n';
 
-		Ogrenci* p = o + 2;               // p artik 2. elemani gosteriyor
-		cout << "p = o + 2 ; p->isim = " << p->isim << '\n';
-		p->isim = "Zeynep";               // p uzerinden yazinca dizi degisir
-		cout << "o[2].isim sonra     = " << o[2].isim << '\n';
+		Ogrenci* p = o + 2;     // p, 2. elemanin adresi
+		p->isim = "Zeynep";     // p uzerinden yazmak diziyi degistirir
+		cout << "o[2].isim       = " << o[2].isim << '\n';
 
 		delete[] o;
 	}
 }
 
 // ----------------------------------------------------------------------------
-// 4. BELLEK RESMI  [ANLA]
+// 4. BELLEK RESMI
 // ----------------------------------------------------------------------------
 //
-//   STACK                         HEAP
-//   +-----------+                 +----------+----------+----------+
-//   | o  ------>|---------------> | Ogrenci0 | Ogrenci1 | Ogrenci2 |   <- tek blok
-//   +-----------+                 +----------+----------+----------+
-//   (pointer: 8 bayt, x64)          her biri: no, isim (string), not
+//   STACK              HEAP
+//   +-----+            +----------+----------+----------+
+//   |  o  | ---------> | Ogrenci0 | Ogrenci1 | Ogrenci2 |   <- tek blok
+//   +-----+            +----------+----------+----------+
+//   8 bayt (x64)
 //
-//   o (pointer degiskeni) stack'tedir ve fonksiyon bitince kendiliginden gider.
-//   Gosterdigi blok heap'tedir ve delete[] gelene kadar yasar. Ikisinin omru
-//   AYRIDIR (16/001 ve 17/01'deki scope vs lifetime ayrimi).
+//   o stack'te: fonksiyon bitince gider.
+//   Blok heap'te: delete[] gelene kadar yasar. Omurleri AYRI.
 //
-// Ikinci katman: Ogrenci icindeki string'in kendi bellegi.
-//   string, harflerini nasil saklar? Kisa metinler (tipik olarak 15 karaktere
-//   kadar) string nesnesinin ICINDE durur (small string optimization); uzun
-//   metinler icin string ayri bir heap blogu alir. Yani uzun isimli bir
-//   Ogrenci dizisinde heap'te IKI katman vardir: Ogrenci blogu + her uzun
-//   isim icin ayri blok. delete[] bu ikinci katmani da temizler, cunku her
-//   elemanin destructor'unu calistirir ve string destructor'u kendi blogunu
-//   geri verir (bolum 5). Elle "isimleri tek tek sil" gibi bir sey yazmazsin.
+// Ikinci katman: string'in harfleri
+//   Kisa isim (genelde <= 15 karakter) string nesnesinin ICINDE durur.
+//   Uzun isim icin string AYRI bir heap blogu alir.
+//   delete[] her elemanin destructor'unu calistirir, string destructor'u
+//   kendi blogunu geri verir. Isimleri elle silmezsin.
 
 namespace s4
 {
-	// isim harfleri Ogrenci nesnesinin bayt araligina mi dusuyor?
+	// Harflerin adresi Ogrenci nesnesinin bayt araliginda mi?
 	bool isimNesneIcinde(const Ogrenci& s)
 	{
 		uintptr_t bas   = reinterpret_cast<uintptr_t>(&s);
-		uintptr_t son   = bas + sizeof(Ogrenci);
-		uintptr_t harfs = reinterpret_cast<uintptr_t>(s.isim.data());
-		return harfs >= bas && harfs < son;
+		uintptr_t harf  = reinterpret_cast<uintptr_t>(s.isim.data());
+		return harf >= bas && harf < bas + sizeof(Ogrenci);
 	}
 
 	void demo()
@@ -238,45 +186,37 @@ namespace s4
 		o[0].isim = "Ali";
 		o[1].isim = "Cok uzun bir ogrenci ismi: Mehmet Emin Yildirim Oglu";
 
-		cout << "kisa isim harfleri nesnenin  " << (isimNesneIcinde(o[0]) ? "ICINDE" : "DISINDA (ayri heap blogu)") << '\n';
-		cout << "uzun isim harfleri nesnenin  " << (isimNesneIcinde(o[1]) ? "ICINDE" : "DISINDA (ayri heap blogu)") << '\n';
+		cout << "kisa isim: " << (isimNesneIcinde(o[0]) ? "nesnenin ICINDE" : "ayri heap blogunda") << '\n';
+		cout << "uzun isim: " << (isimNesneIcinde(o[1]) ? "nesnenin ICINDE" : "ayri heap blogunda") << '\n';
 
-		delete[] o;   // iki ismin ayri blogu da burada geri verilir
+		delete[] o;   // uzun ismin blogu da burada geri verilir
 	}
 }
 
 // ----------------------------------------------------------------------------
-// 5. delete[]  [CEKIRDEK]
+// 5. delete[]
 // ----------------------------------------------------------------------------
 //
-// Eslesme kurali:
-//   new T      <->  delete p
-//   new T[n]   <->  delete[] p        (n = 1 olsa bile!)
+//   new T     <->  delete p
+//   new T[n]  <->  delete[] p
 //
-// Neden ayri? delete[] su isi yapar: blokta kac eleman oldugunu (calisma
-// zamani bunu bir yerde tutar) bulur, HER elemanin destructor'unu calistirir,
-// sonra blogu geri verir. Duz "delete p" yalniz tek nesne bekler; dizi uzerinde
-// kullanilirsa sonuc undefined behavior'dur (yalniz ilk elemanin destructor'u
-// calisabilir, blok yanlis adresle geri verilebilir).
+// delete[]: kac eleman oldugunu bulur, HER elemanin destructor'unu calistirir,
+// sonra blogu geri verir. Dizi uzerinde duz "delete" undefined behavior.
+// Derleyici hata vermez; yeni g++ sadece uyarir:
+//   warning: ... called on pointer returned from a mismatched allocation
+//   function [-Wmismatched-new-delete]
 //
-//   Derleyici bunu hata saymaz, ama g++ yeni surumlerde uyarir:
-//     warning: 'void operator delete(void*, std::size_t)' called on pointer
-//     returned from a mismatched allocation function [-Wmismatched-new-delete]
-//   Her derleyici uyarmaz; bu bir sigorta degil, kuraldir.
-//
-// Bos pointer: delete[] nullptr gecerli ve hicbir sey yapmaz.
-// Cift silme (double delete) ve silinmis dizi uzerinden erisim (dangling):
-// 16/003'teki kurallar aynen gecerlidir; silince p = nullptr yapmak alisanlik.
+// delete[] nullptr  -> guvenli, hicbir sey yapmaz.
+// Double delete / dangling: 16/003. Silince p = nullptr yap.
 
 namespace s5
 {
-	int olusan = 0;
-	int yokOlan = 0;
+	int olusan = 0, yokOlan = 0;
 
 	struct Iz
 	{
-		Iz()  { ++olusan; }
-		~Iz() { ++yokOlan; }
+		Iz()  { ++olusan; }    // constructor: her olusumda sayar
+		~Iz() { ++yokOlan; }   // destructor:  her yok olusta sayar
 	};
 
 	void demo()
@@ -284,43 +224,35 @@ namespace s5
 		cout << "\n--- 5. delete[] ---\n";
 
 		Iz* d = new Iz[4];
-		cout << "new Iz[4]  sonrasi: olusan=" << olusan << " yokOlan=" << yokOlan << '\n';
+		cout << "new Iz[4] sonrasi: olusan=" << olusan << " yokOlan=" << yokOlan << '\n';
 		delete[] d;
-		cout << "delete[] sonrasi:   olusan=" << olusan << " yokOlan=" << yokOlan << '\n';
-		// delete d;   // YANLIS: dizi icin delete. Undefined behavior; calistirma.
+		cout << "delete[] sonrasi:  olusan=" << olusan << " yokOlan=" << yokOlan << '\n';
+		// delete d;   // YANLIS: undefined behavior, calistirma.
 
 		Ogrenci* bos = nullptr;
-		delete[] bos;   // guvenli, bir sey yapmaz
+		delete[] bos;
 		cout << "delete[] nullptr: sorun yok\n";
 	}
 }
 
 // ----------------------------------------------------------------------------
-// 6. FONKSIYONLARA GECIRME  [CEKIRDEK]
+// 6. FONKSIYONA GECIRME: POINTER + n
 // ----------------------------------------------------------------------------
 //
-// Heap dizisi fonksiyona IKI parametreyle gider: adres + eleman sayisi.
+// Kopyalanan sadece pointer (8 bayt). Fonksiyon AYNI blok uzerinde calisir,
+// bu yuzden notlariArtir cagiranin dizisini degistirir.
 //
-//   void yazdirHepsi(const Ogrenci* dizi, int n);       // sadece okur
-//   void notlariArtir(Ogrenci* dizi, int n, double m);  // yazar
+// sizeof tuzagi: fonksiyonda sizeof(dizi) = 8 (pointer boyu). Dizinin boyu
+// geri hesaplanamaz; n'i tasi.
 //
-// Kopyalanan sey pointer'dir (8 bayt); n tane Ogrenci kopyalanmaz. Fonksiyon
-// ayni heap blogu uzerinde calisir; bu yuzden notlariArtir cagiran taraftaki
-// diziyi degistirir (18/06'daki "size" parametresinin ayni sebebi).
-//
-// sizeof tuzagi: fonksiyonun icinde sizeof(dizi) pointer'in boyunu verir
-// (8), dizinin boyunu degil. n * sizeof(Ogrenci) de gercek bayt sayisidir.
-// Boyu geri hesaplamanin yolu yoktur; n'i tasi.
-//
-// const Ogrenci* : "ben bu elemanlari degistirmeyecegim" sozu. Yazdiran
-// fonksiyonlara hep bunu yaz; yanlislikla yazarsan derleyici durdurur.
+// const Ogrenci*: "elemanlari degistirmeyecegim". Sadece okuyan fonksiyonda yaz.
 
 namespace s6
 {
 	void yazdirHepsi(const Ogrenci* dizi, int n)
 	{
-		cout << "  sizeof(dizi) fonksiyonda = " << sizeof(dizi)
-		     << " (pointer boyu), n * sizeof(Ogrenci) = " << n * sizeof(Ogrenci) << '\n';
+		cout << "  sizeof(dizi) = " << sizeof(dizi)
+		     << ", n * sizeof(Ogrenci) = " << n * sizeof(Ogrenci) << '\n';
 		for (int i = 0; i < n; ++i)
 			cout << "  " << dizi[i].ogrenciNo << " " << dizi[i].isim
 			     << " " << dizi[i].notOrtlama << '\n';
@@ -334,16 +266,14 @@ namespace s6
 
 	void demo()
 	{
-		cout << "\n--- 6. Fonksiyonlara gecirme ---\n";
+		cout << "\n--- 6. Fonksiyona gecirme ---\n";
 
 		int n = 2;
-		Ogrenci* o = new Ogrenci[n];
-		o[0].ogrenciNo = 101; o[0].isim = "Ali Kaya";  o[0].notOrtlama = 77;
-		o[1].ogrenciNo = 105; o[1].isim = "Kaan Kara"; o[1].notOrtlama = 85.7;
+		Ogrenci* o = new Ogrenci[n]{ {101, "Ali Kaya", 77}, {105, "Kaan Kara", 85.7} };
 
 		yazdirHepsi(o, n);
 		notlariArtir(o, n, 5);
-		cout << "5 puan eklendikten sonra:\n";
+		cout << "5 puan eklendi:\n";
 		yazdirHepsi(o, n);
 
 		delete[] o;
@@ -351,211 +281,157 @@ namespace s6
 }
 
 // ----------------------------------------------------------------------------
-// 7. GIRDI: cin >>, ignore, getline  [CEKIRDEK]
+// 7. GIRDI: cin >>, ignore, getline
 // ----------------------------------------------------------------------------
 //
-// Mekanizma: klavyeden "101" yazip Enter'a basinca tampona "101\n" gelir.
-//   cin >> sayi    sadece "101"i alir; '\n' tamponda KALIR.
-//   getline(cin, s)  '\n'a kadar okur; tamponda hemen '\n' bulursa BOS satir okur.
-// Yani "sayi oku, sonra getline" siralamasinda araya ignore gerekir.
-//   Yalniz ">>" ile ">>" arka arkaya gelirse ignore GEREKMEZ: ">>" bastaki
-//   bosluk ve satir sonlarini kendisi atlar. (Derste n'den sonraki ilk
-//   ignore bu yuzden aslinda gereksizdir; ogrenciNo'dan sonraki ise sarttir.)
+// "101" yazip Enter -> tampon: "101\n"
+//   cin >> no       "101"i alir, '\n' tamponda KALIR.
+//   getline(cin, s) '\n'a kadar okur -> hemen '\n' gorur -> BOS satir.
+// Cozum: ikisinin arasina ignore.
 //
-// ignore() cesitleri:
-//   in.ignore();                                   tek karakter atar
-//   in.ignore(numeric_limits<streamsize>::max(), '\n');  satir sonuna kadar atar
-// Ikincisi daha saglamdir: "101   \n" gibi sonda bosluk varsa tek karakterlik
-// ignore() yalniz bir boslugu atar; getline kalan bosluklari "isim" diye okur
-// ve gercek isim bir sonraki satirda kalir.
+//   >> sonra >>        ignore GEREKMEZ (>> bastaki bosluk/'\n'i kendi atlar)
+//   >> sonra getline   ignore SART
 //
-// Burada okuma fonksiyonu istream& alir. cin de bir istream'dir; demoda
-// klavye yerine hazir bir metin (istringstream) veriyoruz ki dosya kendi kendine
-// calissin. Klavyeden ayni fonksiyona cin gecer.
+//   in.ignore();                                          tek karakter atar
+//   in.ignore(numeric_limits<streamsize>::max(), '\n');   satir sonuna kadar atar
+// Ikincisi saglam: "101   \n" gibi sonda bosluk varsa tek karakterlik ignore
+// bir bosluk atar, getline kalan bosluklari isim sanir.
+//
+// Demolar cin yerine istringstream kullanir (hazir metin). Ikisi de istream;
+// ayni fonksiyona klavyeden cin verilebilir.
 
 namespace s7
 {
-	void tuzakDemo()
+	void dene(const string& metin, int ignoreTuru, const string& etiket)
 	{
-		cout << "\n--- 7. Girdi: ignore tuzagi ---\n";
+		istringstream in(metin);
+		int no; string isim;
+		in >> no;
+		if (ignoreTuru == 1) in.ignore();
+		if (ignoreTuru == 2) in.ignore(numeric_limits<streamsize>::max(), '\n');
+		getline(in, isim);
+		cout << etiket << ": no=" << no << " isim=[" << isim << "]\n";
+	}
 
-		{
-			istringstream in("101\nAli Kaya\n");
-			int no; string isim;
-			in >> no;
-			getline(in, isim);   // '\n' tamponda: bos satir okur
-			cout << "ignore YOK        : no=" << no << " isim=[" << isim << "]\n";
-		}
-		{
-			istringstream in("101\nAli Kaya\n");
-			int no; string isim;
-			in >> no;
-			in.ignore();
-			getline(in, isim);
-			cout << "ignore()          : no=" << no << " isim=[" << isim << "]\n";
-		}
-		{
-			istringstream in("101   \nAli Kaya\n");
-			int no; string isim;
-			in >> no;
-			in.ignore();         // yalniz bir bosluk atildi, kalan bosluklar isim sanilir
-			getline(in, isim);
-			cout << "ignore() + bosluk : no=" << no << " isim=[" << isim << "]\n";
-		}
-		{
-			istringstream in("101   \nAli Kaya\n");
-			int no; string isim;
-			in >> no;
-			in.ignore(numeric_limits<streamsize>::max(), '\n');
-			getline(in, isim);
-			cout << "ignore(max,'\\n')   : no=" << no << " isim=[" << isim << "]\n";
-		}
+	void demo()
+	{
+		cout << "\n--- 7. Girdi ---\n";
+		dene("101\nAli Kaya\n",    0, "ignore YOK          ");
+		dene("101\nAli Kaya\n",    1, "ignore()            ");
+		dene("101   \nAli Kaya\n", 1, "ignore() + bosluk   ");
+		dene("101   \nAli Kaya\n", 2, "ignore(max, '\\n')   ");
 	}
 }
 
-// Bir ogrenciyi okur; basarili olursa true. Derstekiyle ayni sira: no, isim, not.
+// Bir ogrenci okur (no, isim, not). Basariliysa true.
 bool ogrenciOku(istream& in, Ogrenci& o)
 {
 	in >> o.ogrenciNo;
-	in.ignore(numeric_limits<streamsize>::max(), '\n');   // getline'dan once sart
+	in.ignore(numeric_limits<streamsize>::max(), '\n');   // getline'dan once SART
 	getline(in, o.isim);
 	in >> o.notOrtlama;
-	in.ignore(numeric_limits<streamsize>::max(), '\n');   // sonraki okumaya temiz birak
-	return static_cast<bool>(in);                         // hata bayragi kalkmamissa true
+	in.ignore(numeric_limits<streamsize>::max(), '\n');   // sonraki okuma icin temizle
+	return static_cast<bool>(in);                         // hata yoksa true
 }
 
 // ----------------------------------------------------------------------------
-// 8. new BASARISIZ OLURSA, n <= 0  [CEKIRDEK: 8.1-8.2 | REFERANS: 8.3]
+// 8. new BASARISIZ OLURSA, n <= 0
 // ----------------------------------------------------------------------------
 //
-// 8.1  new nullptr dondurmez, istisna firlatir.
-//   Bellek yetmezse new std::bad_alloc firlatir; program yakalamazsa sonlanir.
-//   Bu yuzden "Ogrenci* o = new Ogrenci[n]; if (o == nullptr) ..." kontrolu
-//   isimsizdir: o hicbir zaman nullptr olmaz (nothrow haric, 8.3). Kontrol
-//   edilmesi gereken sey new'den ONCE n'dir.
+// new nullptr DONDURMEZ; bellek yetmezse std::bad_alloc firlatir.
+//   "if (o == nullptr)" kontrolu anlamsiz. Kontrol edilecek sey new'den ONCE n.
 //
-// 8.2  n'i kullanmadan once denetle.
-//   n < 0 : new Ogrenci[n] negatif sayiyi cok buyuk bir isaretsiz sayiya
-//           cevirir; bu kadar bellek alinamaz, istisna firlar. Standart
-//           std::bad_array_new_length ister (bad_alloc'un alt sinifi);
-//           g++ burada duz std::bad_alloc firlatti. Her iki durumda
-//           "catch (const bad_alloc&)" yakalar; alt sinifa degil buna guven.
-//   n = 0 : yasaldir; donen pointer gecerlidir, gosterdigi yerde eleman yoktur.
-//           Yine de delete[] ile geri verilmelidir.
-//   cin hatasi: "abc" yazilirsa cin >> n basarisiz olur ve n'e 0 yazilir;
-//           basarisizligi kontrol etmeden devam etmek kotu bir alisanliktir.
+// n < 0 : int -> cok buyuk isaretsiz sayi -> alinamaz -> istisna.
+//         (Standart bad_array_new_length der, g++ bad_alloc atti; ikisini de
+//         "catch (const bad_alloc&)" yakalar.)
+// n = 0 : yasal. Pointer gecerli ama eleman yok. Yine delete[] gerekir.
+// "abc" girilirse cin >> n basarisiz olur, n = 0 olur. Kontrol et.
 //
-// 8.3 [REFERANS] new (std::nothrow) Ogrenci[n]
-//   Istisna yerine nullptr dondurur. Ancak new(nothrow) donusu kontrol
-//   edilmek ZORUNDADIR. Istisna kullanilmayan kod tabanlarinda gorulur; yeni
-//   yazdigin kodda varsayilan new yeterlidir.
+// [REFERANS] new (nothrow) T[n]: istisna yerine nullptr dondurur;
+// o zaman kontrol ZORUNLU. Yeni kodda duz new yeterli.
 
 namespace s8
 {
-	int eksiDeger() { return -1; }   // derleyici sabit oldugunu gormesin diye fonksiyon
+	int eksiDeger() { return -1; }   // derleyici sabit gormesin diye
 
 	void demo()
 	{
 		cout << "\n--- 8. new basarisiz olursa ---\n";
 
-		// 8.2 n < 0
 		try
 		{
-			int n = eksiDeger();
-			Ogrenci* o = new Ogrenci[n];
+			Ogrenci* o = new Ogrenci[eksiDeger()];
 			delete[] o;
-			cout << "negatif n kabul edildi (beklenmiyordu)\n";
 		}
 		catch (const bad_alloc&)
 		{
-			cout << "n = -1  -> bad_alloc yakalandi (new istisna firlatti)\n";
+			cout << "n = -1        -> bad_alloc yakalandi\n";
 		}
 
-		// 8.2 n = 0
 		Ogrenci* sifir = new Ogrenci[0];
-		cout << "n = 0   -> new basarili, pointer " << (sifir != nullptr ? "nullptr degil" : "nullptr") << '\n';
+		cout << "n = 0         -> pointer " << (sifir ? "nullptr degil" : "nullptr") << '\n';
 		delete[] sifir;
 
-		// 8.1 asiri buyuk n
 		size_t dev = numeric_limits<size_t>::max() / sizeof(Ogrenci) / 2;
 		try
 		{
 			Ogrenci* o = new Ogrenci[dev];
 			delete[] o;
-			cout << "dev dizi alindi (beklenmiyordu)\n";
 		}
 		catch (const bad_alloc&)
 		{
-			cout << "asiri buyuk n -> bad_alloc yakalandi (o nullptr OLMADI, istisna firladi)\n";
+			cout << "asiri buyuk n -> bad_alloc yakalandi (nullptr DONMEDI)\n";
 		}
 
-		// 8.3 [REFERANS]
 		Ogrenci* q = new (nothrow) Ogrenci[dev];
-		cout << "nothrow ile  -> " << (q == nullptr ? "nullptr dondu" : "pointer dondu") << '\n';
+		cout << "nothrow ile   -> " << (q ? "pointer dondu" : "nullptr dondu") << '\n';
 		delete[] q;
 	}
 }
 
 // ----------------------------------------------------------------------------
-// 9. SAHIPLIK RISKI VE MODERN KARSILIK  [ANLA]
+// 9. SAHIPLIK RISKI VE vector
 // ----------------------------------------------------------------------------
 //
-// new[] ... delete[] arasinda bir seyin ISTISNA firlatmasi ya da erken
-// return yazilmasi demektir ki delete[] atlanir: bellek sizar (leak).
-//
 //   Ogrenci* o = new Ogrenci[n];
-//   if (hataVar) return;          // delete[] atlandi -> leak
-//   ...
+//   if (hata) return;        // delete[] atlandi -> LEAK
 //   delete[] o;
 //
-// Boyle bir kod hatasini kural ile onlemeye calisirsin ("her cikis yolunda
-// delete[] yaz"). Profesyonel yol, silme isini nesneye devretmektir:
-// std::vector<Ogrenci> kapsam bitince (istisna ya da return dahil) kendi
-// bellegini kendisi geri verir. Boyutunu da kendisi bilir (v.size()).
-//
-//   vector<Ogrenci> v(n);         // n elemanli, varsayilan degerli; delete yok
-//
-// Bu "RAII" fikridir (kaynagin omru nesnenin omruna baglanir); constructor /
-// destructor ve istisnalar islenince kendi basina bir konu olarak gelecek
-// (Checkpoint 5: RAII, unique_ptr). Simdilik yeter: ham new[] / delete[]
-// dersin konusudur ve mekanizmayi gosterir; vector uretim kodunda ilk tercihtir.
+// Istisna ya da erken return delete[]'i atlatir. Cozum: silmeyi nesneye
+// devret. vector<Ogrenci> kapsam bitince bellegini kendisi geri verir ve
+// boyunu kendisi bilir (v.size()). Bu fikrin adi RAII (Checkpoint 5).
+// new[] / delete[] mekanizmayi ogretir; gercek kodda ilk tercih vector.
 
 namespace s9
 {
 	void demo()
 	{
-		cout << "\n--- 9. vector karsiligi ---\n";
+		cout << "\n--- 9. vector ---\n";
 
-		int n = 3;
-		vector<Ogrenci> v(n);
-		v[0].isim = "Ali";
+		vector<Ogrenci> v(3);    // 3 eleman, varsayilan degerli; delete yok
 		v[1].isim = "Veli";
-		v[2].isim = "Ayse";
-
 		cout << "v.size() = " << v.size() << ", v[1].isim = " << v[1].isim << '\n';
-		cout << "(delete yazmadik; v kapsam bitince kendini temizler)\n";
-	}
+	}   // v burada kendini temizler
 }
 
 // ----------------------------------------------------------------------------
-// 10. DERS PROGRAMININ BASTAN KURULMUS HALI  [CEKIRDEK]
+// 10. DERS PROGRAMI (HEPSI BIR ARADA)
 // ----------------------------------------------------------------------------
 //
-// Dersin programi: kullanici n verir, heap'te n ogrenci olusur, bilgiler
-// girilir, yazdirilir, delete[] ile silinir. Burada ayni akis; farklar:
-//   - n denetlenir, hatali girdide new hic cagrilmaz,
-//   - okuma, yazdirma, ortalama ayri fonksiyonlardir (her biri pointer + n alir),
-//   - yazdirmada pointer ile dolasma (for (p = o; p != o + n; ++p)) gosterilir;
-//     p++ bir eleman (sizeof(Ogrenci) bayt) ilerler (15/002),
-//   - okuma yarida kesilirse yalniz okunan kadari yazdirilir.
+// Kullanici n verir -> heap'te n ogrenci -> okunur -> yazdirilir -> delete[].
+// Dersten farki:
+//   - n kontrol edilir; hataliysa new hic cagrilmaz,
+//   - her is ayri fonksiyon, hepsi pointer + n alir,
+//   - yazdirmada pointer ile dolasma: ++p bir ELEMAN ilerler (15/002),
+//   - girdi yarida kesilirse sadece okunanlar yazdirilir.
 
 namespace s10
 {
 	void yazdir(const Ogrenci* dizi, int n)
 	{
-		cout << "\n Ogrenci Bilgileri :\n";
+		cout << " Ogrenci Bilgileri:\n";
 		for (const Ogrenci* p = dizi; p != dizi + n; ++p)
-			cout << p->ogrenciNo << " " << p->isim << " " << p->notOrtlama << '\n';
+			cout << " " << p->ogrenciNo << " " << p->isim << " " << p->notOrtlama << '\n';
 	}
 
 	double ortalama(const Ogrenci* dizi, int n)
@@ -567,11 +443,10 @@ namespace s10
 		return toplam / n;
 	}
 
-	// Klavyeden calistirmak icin: program(cin);
-	void program(istream& in)
+	void program(istream& in)    // klavyeden: program(cin);
 	{
 		int n = 0;
-		cout << " Kac ogrenci kaydedilecek :";
+		cout << " Kac ogrenci kaydedilecek: ";
 		if (!(in >> n) || n <= 0)
 		{
 			cout << "\n Gecersiz sayi, program bitti.\n";
@@ -579,17 +454,17 @@ namespace s10
 		}
 		in.ignore(numeric_limits<streamsize>::max(), '\n');
 
-		Ogrenci* ogrenciler = new Ogrenci[n];   // heap'te n elemanli dizi
+		Ogrenci* ogrenciler = new Ogrenci[n];
 
 		int okunan = 0;
-		for (; okunan < n; ++okunan)
-			if (!ogrenciOku(in, ogrenciler[okunan]))
-				break;
+		while (okunan < n && ogrenciOku(in, ogrenciler[okunan]))
+			++okunan;
 
+		cout << '\n';
 		yazdir(ogrenciler, okunan);
 		cout << " Ortalama: " << ortalama(ogrenciler, okunan) << '\n';
 
-		delete[] ogrenciler;                    // new[] <-> delete[]
+		delete[] ogrenciler;
 		ogrenciler = nullptr;
 	}
 
@@ -597,16 +472,14 @@ namespace s10
 	{
 		cout << "\n--- 10. Ders programi ---\n";
 
-		// Klavye yerine hazir girdi: 2 ogrenci, tam.
 		istringstream tam("2\n101\nAli Kaya\n77\n105\nKaan Kara\n85.7\n");
 		program(tam);
 
-		// Girdi yarida kesilirse: 3 denildi, 1 ogrenci verildi.
-		cout << "\n[3 ogrenci denildi, yalniz 1 ogrenci girildi]";
+		cout << "\n[3 denildi, 1 ogrenci girildi]\n";
 		istringstream eksik("3\n101\nAli Kaya\n77\n");
 		program(eksik);
 
-		// Gecersiz n.
+		cout << "\n[gecersiz girdi]\n";
 		istringstream gecersiz("abc\n");
 		program(gecersiz);
 	}
@@ -619,7 +492,7 @@ int main()
 	s4::demo();
 	s5::demo();
 	s6::demo();
-	s7::tuzakDemo();
+	s7::demo();
 	s8::demo();
 	s9::demo();
 	s10::demo();
