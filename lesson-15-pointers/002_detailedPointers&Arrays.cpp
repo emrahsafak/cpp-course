@@ -98,6 +98,12 @@ using namespace std;
 //   silinip yeniden yazilabilir. Bu fark kod yazarken bir sey
 //   degistirmez; sizeof / & / atama deneyleri kaniti.
 
+//   EK: arr ile &arr ayni adresi verir ama farkli TIPTEDIR.
+//   arr   -> int*       : +1 bir ELEMAN ilerler (4 bayt)
+//   &arr  -> int(*)[3]  : +1 TUM DIZI kadar ilerler (12 bayt)
+//  "Ayni adres" demek "ayni pointer" demek degildir; tip, adim
+//   buyuklugunu belirler.
+
 namespace fark {
     void demo()
     {
@@ -109,6 +115,8 @@ namespace fark {
         cout << "  &arr = " << &arr << "   (ayni: ayri arr kutusu yok)" << endl;
         cout << "  p    = " << p << endl;
         cout << "  &p   = " << &p << "   (p'nin kendi kutusu)" << endl;
+        cout << "  arr + 1  = " << (arr + 1) << "  (bir ELEMAN ileri, +4 bayt)" << endl;
+        cout << "  &arr + 1 = " << (&arr + 1) << "  (TUM DIZI ileri, +12 bayt)" << endl;
         cout << endl;
     }
 }
