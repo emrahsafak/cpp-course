@@ -1,6 +1,8 @@
 #include <iostream>
 using namespace std;
 
+void demolariCalistir();   // demolar notun altinda; main onlari en sonda cagirir
+
 int main()
 {
     int x = 7;
@@ -9,73 +11,127 @@ int main()
     int *z = &y;
     int w = *z + 5;
     cout << w;
+
+    cout << endl << endl << boolalpha;
+    demolariCalistir();
 }
 
-// =====================================================================
-// KODUN ACIKLAMASI
-// =====================================================================
-// Soru: "Asagidaki programin ciktisi ne olur?"  Cevap: 20
-// Adresler okunabilsin diye secildi (x 1000, y 1004 ...). Gercek adresler
-// hex'tir ve her calistirmada degisir; ayrica derleyici degiskenleri
-// yazilma sirasiyla yan yana dizmek zorunda degildir. Cevap adreslere
-// bagli degildir, sadece "hangi kutu hangisini gosteriyor" iliskisine.
+// HARITA
+//   Soru: "Programin ciktisi ne olur?"  Cevap: 20.
+//   Iki pointer, iki okuma, iki toplama. Unutulursa akilda kalacak olan:
+//   - Once TIPE bak: z'nin tipi int* -> icinde adres var. 15 olan z degil, *z.
+//   - *p + 8 = (*p) + 8: once git ve oku, sonra degere ekle.
+//   - Pointer ile OKUMAK hicbir kutuyu degistirmez; y ve w hesaplanan
+//     sonucun KOPYASINI tutar, x'e ya da y'ye bagli degildir.
 //
-// SATIR: #include <iostream>
-//   cout'u iceren standart kutuphane header'ini ekler.
+//   Adresler okunabilsin diye secildi (x 1000, y 1004 ...). Gercekte hex'tir,
+//   her calistirmada degisir ve derleyici degiskenleri yazilma sirasiyla yan
+//   yana dizmek zorunda degildir. Cevap adreslere degil, "hangi kutu hangisini
+//   gosteriyor" iliskisine baglidir.
 //
-// SATIR: using namespace std;
-//   std:: yazmadan cout kullanmayi saglar.
+// 1. IZ SURME: main SATIR SATIR
+//   satir                | x | p    | y  | z    | w  | ne oldu
+//   ---------------------+---+------+----+------+----+--------------------------
+//   int x = 7;           | 7 | -    | -  | -    | -  | x kutusu: 1000
+//   int *p = &x;         | 7 | 1000 | -  | -    | -  | p x'i gosterir
+//   int y = *p + 8;      | 7 | 1000 | 15 | -    | -  | 1000'e git: 7, 7+8
+//   int *z = &y;         | 7 | 1000 | 15 | 1004 | -  | z y'yi gosterir
+//   int w = *z + 5;      | 7 | 1000 | 15 | 1004 | 20 | 1004'e git: 15, 15+5
+//   cout << w;           |   |      |    |      |    | ekrana 20
+//   Hicbir satir onceden acilmis bir kutuya YAZMIYOR; her satir ya yeni bir
+//   kutu aciyor ya da var olani okuyor. Bu yuzden tablo yukaridan asagi tek
+//   seferde okunuyor.
 //
-// SATIR: int main()
-//   Programin giris noktasi. return yazilmamis; main'e ozel olarak
-//   derleyici sona otomatik return 0 ekler.
+// 2. *p + 8 NEDEN (*p) + 8 (aritmetik temeli: pointerarrays bolum 3)
+//   Unary * (dereference) +'dan once islenir. Yani:
+//     *p + 8     -> once 1000'e git (7), sonra 7 + 8 = 15     (sonuc: deger)
+//     *(p + 8)   -> once adres + 8*4 = 1032, sonra oraya git  (x'in disi: UB)
+//   Soruda parantez yok, dolayisiyla deger matematigi yapiliyor.
 //
-// SATIR: int x = 7;
-//   4 baytlik bir int kutusu, icinde 7.
-//       x  | adres 1000 | 7
+// 3. TUZAK: z'NIN DEGERI 15 DEGIL
+//   Sorunun asil sinadigi yer burasi. int *z = &y; satirindan sonra:
+//     z   -> 1004   (tip int*, icinde y'nin adresi)
+//     *z  -> 15     (tip int, o adresteki deger)
+//     &z  -> 2008   (tip int**, z kutusunun kendi adresi)
+//   "z kac?" sorusuna 15 demek, adres sorulan yerde deger soylemektir.
+//   Once tipe bakilirsa hata yapilmaz: int* bir adrestir.
 //
-// SATIR: int *p = &x;
-//   p, int* tipinde bir pointer. &x = x'in adresi = 1000; p'nin icine
-//   1000 yazilir. p'nin kendisi de ayri bir kutudur (x64'te 8 bayt).
-//       p  | adres 2000 | 1000   -> x'i gosterir
+// 4. OKUMA KOPYA URETIR, BAG KURMAZ
+//   y = *p + 8 satiri o anki 7'yi okuyup 15'i y'ye yazar ve isi biter.
+//   Sonradan x degisse y degismez; y bir formul degil, bir sonuctur.
+//   (Excel hucresi gibi dusunme; bu bir kopya.) Ayni sey w icin de gecerli.
+//   Degisikligin geri yansimasi icin pointer ile YAZMAK gerekir: *p = ...
+//   (call by pointer: pointerparams bolum 2).
+//   Demo: demo_kopya -> x sonradan 100 olunca y ve w ayni kaliyor, *p 100.
 //
-// SATIR: int y = *p + 8;
-//   Sag taraf once hesaplanir. * isareti + dan once islenir:
-//   *p + 8 = (*p) + 8. *p = "p'deki adrese (1000) git, oku" = 7.
-//   7 + 8 = 15. y adinda YENI bir kutu acilir, icine 15 yazilir.
-//       y  | adres 1004 | 15
-//   x'e dokunulmadi; *p burada sadece OKUMA icin kullanildi. y, x'e bagli
-//   degil: hesaplanan sonucun kopyasini tutar. Sonradan x degisse y
-//   degismez.
+// 5. ZINCIR: z'yi p'ye BAGLAMAK
+//   Soruda iki ayri pointer var, her biri ayri bir int'i gosteriyor. Eger
+//   z, y'yi degil p'nin kendisini gostermek isteseydi tipi int** olurdu
+//   (pointer to pointer) ve x'e iki adimda gidilirdi: **z.
+//   Demo: demo_cift -> int** ile x'e ulasip yazmak.
+
+namespace demo_kopya
+{
+    void calistir()
+    {
+        cout << "[4] okuma kopya uretir" << endl;
+        int x = 7;
+        int* p = &x;
+        int y = *p + 8;
+        int* z = &y;
+        int w = *z + 5;
+
+        x = 100;   // hesaplamalardan SONRA x degisiyor
+        cout << "  x = " << x << ", *p = " << *p << endl;
+        cout << "  y = " << y << ", w = " << w << "   (degismedi)" << endl;
+    }
+}
+
+namespace demo_tip
+{
+    void calistir()
+    {
+        cout << "[3] z ile *z ayni sey degil" << endl;
+        int y = 15;
+        int* z = &y;
+        cout << "  z == &y ? " << (z == &y) << "   (z bir adres)" << endl;
+        cout << "  *z = " << *z << "   (adresteki deger)" << endl;
+        cout << "  sizeof(z) = " << sizeof(z) << ", sizeof(*z) = " << sizeof(*z) << endl;
+    }
+}
+
+namespace demo_cift
+{
+    void calistir()
+    {
+        cout << "[5] pointer to pointer" << endl;
+        int x = 7;
+        int* p = &x;
+        int** z = &p;   // z, p kutusunu gosterir
+
+        cout << "  *z == p ? " << (*z == p) << ", **z = " << **z << endl;
+        **z = 42;       // z -> p -> x, x'e yaz
+        cout << "  **z = 42 sonrasi x = " << x << endl;
+    }
+}
+
+void demolariCalistir()
+{
+    demo_tip::calistir();
+    demo_kopya::calistir();
+    demo_cift::calistir();
+}
+
+// CIKTI:
+// 20
 //
-// SATIR: int *z = &y;
-//   z ikinci bir pointer. &y = 1004; z'nin icine 1004 yazilir.
-//       z  | adres 2008 | 1004   -> y'yi gosterir
-//   TUZAK: z'nin degeri 15 DEGILDIR. z bir adres tutar (1004).
-//   15 olan sey *z'dir. Kural: z  -> adres,  *z -> o adresteki deger.
-//
-// SATIR: int w = *z + 5;
-//   *z + 5 = (*z) + 5. *z = "1004'e git, oku" = 15. 15 + 5 = 20.
-//       w  | adres 1008 | 20
-//   Zincir: w, y uzerinden hesaplandi; y de x uzerinden. Ama her adimda
-//   pointer sadece OKUMA icin kullanildi, hicbir kutunun degeri sonradan
-//   degismedi.
-//
-// SATIR: cout << w;
-//   w'nin degerini basar: 20.
-//
-// SON BELLEK DURUMU:
-//   x  | 1000 | 7
-//   y  | 1004 | 15
-//   w  | 1008 | 20
-//   p  | 2000 | 1000   (x'in adresi)
-//   z  | 2008 | 1004   (y'nin adresi)
-//
-//   p  = 1000      *p = 7
-//   z  = 1004      *z = 15
-//
-// BEKLENEN CIKTI:
-//   20
-//
-// =====================================================================
-// COMPILE: g++ -std=c++17 -Wall -Wextra pointerquiz.cpp -o program
+// [3] z ile *z ayni sey degil
+//   z == &y ? true   (z bir adres)
+//   *z = 15   (adresteki deger)
+//   sizeof(z) = 8, sizeof(*z) = 4
+// [4] okuma kopya uretir
+//   x = 100, *p = 100
+//   y = 15, w = 20   (degismedi)
+// [5] pointer to pointer
+//   *z == p ? true, **z = 7
+//   **z = 42 sonrasi x = 42
