@@ -1,37 +1,9 @@
-#include <iostream>
-using namespace std;
-
-int main()
-{
-	int x = 4;
-	int y = 12;
-
-	cout << " x'in degeri :" << x << endl;
-	cout << " x'in adresi :" << &x << endl;
-
-	cout << " y'in degeri :" << y << endl;
-	cout << " y'in adresi :" << &y << endl;
-
-	cout << endl;
-
-	int* ptr; // Pointer icinde adres tutan yapidir.
-	ptr = &y;
-	cout << *ptr << endl;
-
-	*ptr = 31;
-	cout << y << " : " << &y << endl;
-
-	ptr = &x;
-	*ptr = 62;
-	cout << x << " : " << &x << endl;
-}
-
 // =====================================================================
 // HARITA
 // =====================================================================
 // Bu not: tek bir pointer'in once y'yi, sonra x'i degistirmesi.
 // Okuma sirasi: 1 degisken = isim + adres + icerik -> 2 & ile adresi gormek
-// -> 3 pointer tipi -> 4 *ptr ile hedefe yazmak -> 5 oku cevirmek -> iz surme.
+// -> 3 pointer tipi -> 4 *ptr ile hedefe yazmak -> 5 oku cevirmek -> 6 iz surme.
 //
 // Her sey unutulursa kalacak uc cumle:
 //   - Her degiskenin bir ADRESI (yeri) ve bir ICERIGI (degeri) vardir.
@@ -39,9 +11,58 @@ int main()
 //   - *ptr = 5;  okun gosterdigi yere yazar (hedef degisir, pointer degil).
 //
 // Detayli surum: 15/001 (bayt/adres, &/* baglami, retarget vs write-through).
-//
+
+#include <iostream>
+using namespace std;
+
+namespace ders
+{
+	void calistir()
+	{
+		int x = 4;
+		int y = 12;
+
+		cout << " x'in degeri :" << x << endl;
+		cout << " x'in adresi :" << &x << endl;
+
+		cout << " y'in degeri :" << y << endl;
+		cout << " y'in adresi :" << &y << endl;
+
+		cout << endl;
+
+		int* ptr; // Pointer icinde adres tutan yapidir.
+		ptr = &y;
+		cout << *ptr << endl;
+
+		*ptr = 31;
+		cout << y << " : " << &y << endl;
+
+		ptr = &x;
+		*ptr = 62;
+		cout << x << " : " << &x << endl;
+	}
+}
+
+namespace boyut // bolum 3'teki sizeof iddiasinin testi
+{
+	void calistir()
+	{
+		int y = 12;
+		int* ptr = &y;
+		cout << "sizeof(ptr)  = " << sizeof(ptr) << endl;   // x64: 8
+		cout << "sizeof(*ptr) = " << sizeof(*ptr) << endl;  // MSVC/g++ x64: 4
+	}
+}
+
+int main()
+{
+	ders::calistir();
+	cout << endl;
+	boyut::calistir();
+}
+
 // =====================================================================
-// 1. DEGISKEN = ISIM + ADRES + ICERIK                            [CEKIRDEK]
+// 1. DEGISKEN = ISIM + ADRES + ICERIK
 // =====================================================================
 // int x = 4; satiri stack'te sizeof(int) baytlik bir yer ayirir (MSVC x64'te
 // 4 bayt; standart sadece en az 16 bit garanti eder, 16-bit MCU'larda 2
@@ -53,7 +74,7 @@ int main()
 //     y      000000A1B2CFF704     12
 //
 // =====================================================================
-// 2. & ILE ADRESI GORMEK                                          [CEKIRDEK]
+// 2. & ILE ADRESI GORMEK
 // =====================================================================
 // cout << x   -> ICERIGI basar: 4.
 // cout << &x  -> x'in ADRESINI basar (address-of operatoru): hex bir sayi.
@@ -68,7 +89,7 @@ int main()
 // Release'de guard kalkar ve degiskenler bitisik durabilir.
 //
 // =====================================================================
-// 3. POINTER TIPI: int*                                           [CEKIRDEK]
+// 3. POINTER TIPI: int*
 // =====================================================================
 // int* ptr;  -> "int gosteren pointer". ptr deger degil ADRES saklar.
 //
@@ -77,17 +98,19 @@ int main()
 // int* -> 4 bayt oku, tam sayi olarak yorumla.
 //
 // Pointer'in kendisi de bir degiskendir ve kendi yeri vardir: x64'te 8 bayt
-// (64-bit adres), gosterdigi tipten bagimsiz. sizeof(ptr) = 8, sizeof(*ptr) = 4.
+// (64-bit adres), gosterdigi tipten bagimsiz. Test: boyut::calistir()
+//     sizeof(ptr)  = 8
+//     sizeof(*ptr) = 4
 //
-// TUZAK: bu satirda ptr baslatilmadi, icinde cop bir adres var (MSVC Debug'da
-// 0xCCCCCCCCCCCCCCCC). Bu haliyle *ptr kullanmak undefined behavior olurdu.
-// Bu kodda guvenli, cunku bir sonraki satirda gecerli adres atanip ancak
-// sonra kullaniliyor. Daha iyi aliskanlik:
+// TUZAK: int* ptr; satirinda ptr baslatilmadi, icinde cop bir adres var
+// (MSVC Debug'da 0xCCCCCCCCCCCCCCCC). Bu haliyle *ptr kullanmak undefined
+// behavior olurdu. Bu kodda guvenli, cunku bir sonraki satirda gecerli adres
+// atanip ancak sonra kullaniliyor. Daha iyi aliskanlik:
 //     int* ptr = &y;        // tanimlarken bagla
 //     int* ptr = nullptr;   // hedef henuz yoksa
 //
 // =====================================================================
-// 4. *ptr ILE HEDEFE YAZMAK                                       [CEKIRDEK]
+// 4. *ptr ILE HEDEFE YAZMAK
 // =====================================================================
 // ptr = &y;        y'nin adresi ptr'ye yazilir. Artik ptr y'yi gosterir.
 // cout << *ptr;    dereference: "adrese git, oradakini oku" -> 12.
@@ -105,7 +128,7 @@ int main()
 // Kural: once TIPE bak, sonra sembolu oku.
 //
 // =====================================================================
-// 5. OKU CEVIRMEK                                                 [CEKIRDEK]
+// 5. OKU CEVIRMEK
 // =====================================================================
 // ptr = &x;   pointer'in KENDISI degisir: artik x'i gosterir. y'ye dokunulmaz,
 //             y 31 olarak kalir.
@@ -117,7 +140,7 @@ int main()
 // Tek bir pointer sirayla iki farkli degiskeni degistirdi.
 //
 // =====================================================================
-// 6. IZ SURME: SATIR SATIR DURUM TABLOSU                          [CEKIRDEK]
+// 6. IZ SURME: SATIR SATIR DURUM TABLOSU
 // =====================================================================
 // Kodu ilk degerlerden okuma; durumu degistiren her satiri isle.
 //
@@ -130,7 +153,7 @@ int main()
 //   ptr = &x;           4    31   x
 //   *ptr = 62;          62   31   x
 //
-// ALISTIRMA (cevaplar asagida). Kodun sonuna su satirlar eklenseydi:
+// ALISTIRMA. ders::calistir()'in sonuna su satirlar eklenseydi:
 //   a) cout << *ptr;            ne basar?
 //   b) ptr = &y; cout << *ptr;  ne basar?
 //   c) cout << ptr;             deger mi adres mi basar? Hangi degiskenin?
@@ -142,15 +165,8 @@ int main()
 //   c) ADRES: y'nin adresi (b'den sonra). Tip int* -> deger degil adres.
 //   d) 32  (y'nin icerigini oku, 1 ekle, ayni yere yaz)
 //
-// =====================================================================
-// 7. GEREKLI AMA MEKANIZMA TASIMAYAN SATIRLAR                      [REFERANS]
-// =====================================================================
-// #include <iostream>    cout ve endl'in tanimini getirir.
-// using namespace std;   std:: yazmamak icin; buyuk projelerde isim cakismasi
-//                        riskinden tercih edilmez.
-// int main()             giris noktasi; return yazilmazsa derleyici
-//                        return 0 kabul eder (sadece main icin).
-// cout << endl;          ciktida bos satir, iki bolumu ayirir.
+// Diger satirlar: using namespace std; buyuk projelerde isim cakismasi
+// riskinden tercih edilmez. main() return yazilmazsa return 0 kabul edilir.
 //
 // =====================================================================
 // BEKLENEN CIKTI (adresler her calistirmada farkli)
@@ -164,8 +180,8 @@ int main()
 // 31 : <y'nin adresi>
 // 62 : <x'in adresi>
 //
-// =====================================================================
-// DERLEME
-// =====================================================================
-// Visual Studio: Ctrl+F5 (x64, Debug)
-// g++ -std=c++17 -Wall -Wextra pointers.cpp -o program
+// sizeof(ptr)  = 8
+// sizeof(*ptr) = 4
+//
+// Derleme: Visual Studio Ctrl+F5 (x64, Debug)
+//          g++ -std=c++17 -Wall -Wextra pointers.cpp -o program
