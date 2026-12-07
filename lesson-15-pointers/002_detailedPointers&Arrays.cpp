@@ -328,22 +328,34 @@ namespace fonksiyon {
 }
 
 // =====================================================================
-// 11. HOCANIN TABLOSU VS GERCEK BELLEK  [ANLA]
+// 11. p = arr; GERCEKTE NE OLUR  [CEKIRDEK]
 // =====================================================================
-// Hocanin slaytinda arr kendi kutusunda (1000) duruyor, icinde 1001;
-// p = arr deyince p = 1001 oluyor.
+// int arr[3] = { 8, 12, 20 };
 //
-// TAKILDIGIN YER: "p = arr'dan sonra neden 1001, neden 1000 degil?"
+// Bellekte TEK blok var, baska hicbir sey yok:
 //
-//                               hocanin modeli    gercek
-//   arr'in ayri kutusu var mi   var (1000)        yok
-//   p = arr p'ye ne koyar       1001              ilk elemanin adresi
-//   ilk elemanin adresi         1001              dizinin adresiyle AYNI
+//   adres   icerik
+//   1000    8      <- arr[0]
+//   1004    12     <- arr[1]
+//   1008    20     <- arr[2]
 //
-// Hocanin modeli kendi icinde tutarli: "arr ilk elemanin adresini verir"
-// fikrini gostermek icin bir anlatim araci. Sonuc ayni: p ilk elemani
-// gosterir. Ama "arr diye ekstra kutu var" sanirsan sizeof(arr) ve &arr
-// konusunda yanlis sonuca varirsin. Gercekte 1000/1001 ikilemi yoktur.
+// arr'in KENDI AYRI bir kutusu yoktur (p'nin aksine). arr bir ifadede
+// kullanildiginda, derleyici onu dogrudan bu blogun BASLANGIC ADRESINE
+// (1000) cevirir. Baska bir deyisle:
+//
+//   arr  ==  &arr[0]  ==  1000      (ucu de ayni deger, hep)
+//
+// p = arr; dedigimizde: p'nin kendi kutusuna (ayri, 8 baytlik) 1000
+// degeri yazilir. arr'in uzerinde hicbir sey degismez, cunku arr zaten
+// bir degisken degil, "1000" sayisinin yerini tutan bir isim.
+//
+//   p = arr;   // p'nin kutusuna: 1000 yazilir
+//   *p;        // 1000 adresine git, oku -> 8
+//
+// Tek dogru model budur: arr, dizinin ilk elemaninin adresidir -- ne
+// "1001'i iceren 1000'deki bir kutu" ne baska bir ara katman. "arr"
+// yazdigin her yerde (sizeof ve &arr disinda) derleyici o an orada
+// "1000" sayisini kullanir.
 
 // =====================================================================
 // 12. IZ SURME ALISTIRMALARI  [CEKIRDEK]
