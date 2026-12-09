@@ -57,10 +57,13 @@ using namespace std;
 namespace dogru {
     int* fonksiyon()
     {
-        int* p = new int;       // depo kiralandi (heap)
-        *p = 37;
-        return p;               // anahtar disari kopyalandi; p (stack) olur
-    }
+        int* p = new int;   // p: stack'te, 8 baytlık bir kutu (fonksiyonun frame'inde)
+                    // new int: heap'te, 4 baytlık bir kutu
+                    // p'nin İÇİNDEKİ değer = heap kutusunun adresi
+        *p = 37;    // heap kutusuna 37 yazıldı
+        return p;   // p'nin içindeki ADRES kopyalanıp dışarı verildi
+}                   // frame kalktı: p kutusu yok oldu
+                    // heap kutusu (37) yaşamaya devam ediyor
 
     void demo()
     {
