@@ -1,3 +1,10 @@
+// Harita: fonksiyon heap'te bir object olusturur ve onun adresini dondurur.
+// Akilda kalacak:
+// - return bir adresi kopyalar; object kopyalanmaz, yerinde kalir.
+// - Disari donen adres heap'teki bir object'i gostermeli: stack'teki yerel
+//   degiskenin adresi fonksiyon bitince dangling olur.
+// - new fonksiyonun icinde, delete main'de: sahiplik cagirana gecer.
+
 #include <iostream>
 using namespace std;
 
@@ -21,77 +28,71 @@ int main()
 	return 0;
 }
 
-// =====================================================================
-// KODUN ACIKLAMASI
-// =====================================================================
-// Konu: fonksiyonun pointer dondurmesi (return).
-// Adresler okunabilsin diye secildi (fonksiyon'un p'si 1200, main'in ptr'si
-// 1100 stack'te; heap kutusu 5000). Gercek adresler hex'tir ve her
-// calistirmada degisir.
+// Adresler okunabilsin diye secildi: fonksiyon'un p'si 1200, main'in ptr'si
+// 1100 (stack); heap object'i 5000. Gercek adresler hex'tir ve her
+// calistirmada degisir. new/delete ve dangling pointer: nullpointer.cpp
+// bolum 2-3. NULL kontrolu: nullcheck.cpp bolum 2.
 //
-// SATIR: #include <iostream>
-//   cout ve endl'i iceren standart kutuphane header'ini ekler.
+// 1. DONUS TIPI int*: FONKSIYON BIR ADRES DONDURUR
+//    int* fonksiyon()
+//    Donus tipindeki * ile degisken tanimindaki * ayni anlamdadir: "bu bir
+//    int'in adresidir". Fonksiyonun disariya verdigi sey bir sayi (adres).
 //
-// SATIR: using namespace std;
-//   std:: yazmadan cout, endl kullanmayi saglar.
+// 2. return ADRESI KOPYALAR, OBJECT'I DEGIL
+//    int* p = new int;  -> heap'te int object (5000), adresi yerel p'ye.
+//    *p = 37;           -> 5000'e 37.
+//    return p;          -> p'nin DEGERI, yani 5000, cagirana kopyalanir.
+//                          Parametre gecisindeki kopyalama kuralinin aynisi;
+//                          kopyalanan sey bir adres.
 //
-// SATIR: int* fonksiyon() {
-//   Parametre almayan, donus tipi int* olan fonksiyon: geriye bir int'in
-//   ADRESINI dondurur. Donus tipindeki * ile parametre/degisken
-//   tanimindaki * ayni anlamdadir: "bu bir int adresidir".
+//        fonksiyon icinde, return'den hemen once:
+//        p      | 1200 (stack, fonksiyon) | 5000
+//        (yok)  | 5000 (heap)             | 37
 //
-// SATIR: int* p = new int;
-//   HEAP'te isimsiz bir int kutusu (5000) ayrilir, adresi fonksiyonun
-//   yerel degiskeni p'ye (stack, 1200) yazilir.
-//   Neden new? Fonksiyon bitince stack'teki yerel degiskenleri (p dahil)
-//   silinir; heap kutusu ise delete edilene kadar yasar. Disariya
-//   dondurulen adresin, fonksiyon bittikten sonra da gecerli bir kutuyu
-//   gostermesi gerekir. Bunu heap saglar.
+//    Fonksiyon bitince yerel p (1200) yok olur. Heap'teki object yok olmaz:
+//    onun cizgisini sadece delete kaldirir.
 //
-// SATIR: *p = 37;
-//   5000'e 37 yazilir.
+//        ptr = fonksiyon(); sonrasi:
+//        ptr    | 1100 (stack, main)      | 5000
+//        (yok)  | 5000 (heap)             | 37
 //
-// SATIR: return p;
-//   p'nin DEGERI, yani 5000 adresi, cagirana kopyalanarak dondurulur
-//   (deger kopyalama kurali; kopyalanan sey bir adres).
+//    37 hic kopyalanmadi; hep 5000'de durdu. El degistiren tek sey adres.
 //
-// SATIR: }   (fonksiyon'un sonu)
-//   Fonksiyon biter: yerel p (1200) silinir. Heap'teki 37'lik kutu (5000)
-//   silinmez; adresi artik main'e teslim edildi.
+// 3. NEDEN new: YEREL DEGISKENIN ADRESI DONDURULMEZ
+//    Ayni fonksiyonu new olmadan yazsaydik:
 //
-// SATIR: int main()
-//   Programin giris noktasi.
+//      int* kotu() {
+//          int x = 37;
+//          return &x;
+//      }
 //
-// SATIR: int *ptr;
-//   main'in stack'inde pointer kutusu (1100); henuz cop adres tutar.
-//   Bir sonraki satirda dolduruluyor.
+//    x fonksiyonun stack bolgesinde yasar ve fonksiyon bitince omru biter.
+//    Donen adres artik omru bitmis bir object'i gosterir: dangling pointer.
+//    *kotu() undefined behavior'dir; o stack bolgesi bir sonraki fonksiyon
+//    cagrisinda baska degiskenlerle ustune yazilir. Derleyici bunu yakalar:
 //
-// SATIR: ptr = fonksiyon();
-//   fonksiyon calisir, dondurdugu adres (5000) ptr'ye atanir.
-//       ptr    | 1100 (stack) | 5000
-//       [isim] | 5000 (heap)  | 37
-//   Heap kutusunun sahipligi artik main'de: onu iade etmek main'in
-//   sorumlulugudur.
+//      warning: address of local variable 'x' returned [-Wreturn-local-addr]
 //
-// SATIR: if (ptr != NULL)
-//   Donen pointer gecerli mi diye kontrol eder. Pointer donduren bir
-//   fonksiyon basarisizlik durumunda NULL dondurebilir; kullanmadan once
-//   kontrol etmek bu desenin standart parcasidir.
+//    Heap object'i ise fonksiyonun omrune bagli degildir; delete edilene
+//    kadar yasar. Disari verilen adresin gecerli kalmasini saglayan budur.
 //
-// SATIR: cout << *ptr << endl;
-//   5000'deki degeri basar: 37.
+// 4. SAHIPLIK: new BURADA, delete ORADA
+//    new fonksiyon'un icinde, delete main'de. Bu gecerlidir: kural "her new
+//    icin tam bir delete", ayni fonksiyonda olmasi gerekmez. Ama adres
+//    main'e gectigi anda iade etme sorumlulugu da main'e gecer. Buna
+//    ownership (sahiplik) denir: object'i delete etmekle yukumlu olan taraf.
+//    Tuzak: imzaya bakan biri int* donen bir fonksiyonun sahipligi verip
+//    vermedigini anlayamaz. Bu yuzden modern C++'ta sahiplik veren fonksiyon
+//    std::unique_ptr<int> dondurur; delete otomatik olur.
 //
-// SATIR: delete ptr;
-//   Heap kutusu iade edilir. new fonksiyonun icinde, delete main'de
-//   yapildi: bir new'in delete'i baska bir fonksiyonda olabilir, onemli
-//   olan her new icin tam bir delete yapilmasidir. Bu satir olmasaydi
-//   memory leak olurdu.
-//
-// SATIR: return 0;
-//   Program basariyla biter; ptr (stack) otomatik silinir.
+// 5. BU KODDAKI NULL KONTROLU ASLINDA HIC TETIKLENMEZ
+//    if (ptr != NULL) deseni dogru: pointer donduren bir fonksiyon "bir sey
+//    yok" demek icin NULL dondurebilir. Ama bu fonksiyon dondurmez. new
+//    bellek bulamazsa NULL dondurmez, std::bad_alloc exception firlatir;
+//    program if'e hic ulasmaz. Kontrol, fonksiyonun kendisi NULL dondurmeyi
+//    tasarladiginda anlam kazanir.
 //
 // BEKLENEN CIKTI:
 //   37
 //
-// =====================================================================
 // COMPILE: g++ -std=c++17 -Wall -Wextra returnpointer.cpp -o program
