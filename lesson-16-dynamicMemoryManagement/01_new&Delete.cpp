@@ -1,6 +1,6 @@
 // Harita: new ile heap'te bir object olusturulur, delete ile o object yok
 // edilip bellegi iade edilir, p = NULL ile pointer temizlenir. Akilda kalacak:
-// - delete object'i yok eder ve bellegi iade eder; pointer'a dokunmaz,
+// - delete object'in omrunu bitirir ve bellegi iade eder; pointer'a dokunmaz,
 //   p eski adresi tutmaya devam eder.
 // - Iade edilmis adresi tutan pointer dangling'dir; NULL'a cekmek onu
 //   kontrol edilebilir hale getirir.
@@ -66,40 +66,51 @@ int main()
 //
 //    *p = 5;  -> 5000'e git, 5 yaz. cout 5 basar.
 //
-// 3. delete OBJECT'I YOK EDER, POINTER'A DOKUNMAZ
+// 3. delete OBJECT'IN ETRAFINDAKI CIZGIYI KALDIRIR, POINTER'A DOKUNMAZ
+//    4 baytin her birinin kendi adresi vardir (5000-5003); object'in adresi
+//    ilk baytinkidir. Bu 4 baytin etrafina bir cizgi cekildigini dusun. Cizgi
+//    iki katmandir:
+//      dil katmani      : "burada yasayan bir int object var" (lifetime)
+//      allocator katmani: "5000'den baslayan 4 bayt kullanimda" kaydi
+//
 //    delete p;
-//    p'nin GOSTERDIGI object (5000) yok edilir ve bellegi iade edilir.
-//    "Iade" silmek degildir: o 4 bayt sifirlanmaz, icindeki 5 buyuk ihtimalle
-//    bir sure orada kalir. Degisen tek sey sahipliktir: o bellek artik bizim
-//    degil, sonraki new'e verilebilir. p'nin kendisi stack'te durmaya devam
-//    eder ve icinde hala 5000 yazar:
+//    p'nin gosterdigi object'in omrunu bitirir ve cizgiyi kaldirir: bellegi
+//    allocator'a "bos" diye iade eder. Icerik hakkinda artik hicbir garanti
+//    yoktur:
+//      - Release: allocator o baytlara kendi kayitlarini yazabilir; 5 kalabilir
+//        de bozulabilir de.
+//      - Visual Studio Debug: iade edilen baytlara bilerek 0xDD yazilir; *p
+//        okunursa 0xDDDDDDDD gorulur.
+//    p'ye dokunulmaz: p stack'te, cizginin disinda, hala 5000 tutar.
 //
-//        p      | 1100 (stack) | 5000   <- artik bize ait olmayan adres
-//        (yok)  | 5000 (heap)  | iade edildi
+//                     p (stack, 1100)    heap 5000-5003
+//        baslangic    5000               ( 5 )    <- cizgi var
+//        delete p     5000               ? ? ? ?  <- cizgi kalkti, p ayni
+//        p = NULL     0                  ? ? ? ?  <- sadece p degisti
 //
-//    Bu haldeki pointer DANGLING POINTER'dir: yasami bitmis bir object'in
+//    Ikinci satirdaki p DANGLING POINTER'dir: omru bitmis bir object'in
 //    adresini tutan pointer. *p kullanmak use-after-free'dir (undefined
-//    behavior): bazen eski degeri basar, bazen cop, bazen cokme. Sessizce
-//    "calisiyor" gorunmesi en tehlikeli hali. Visual Studio Debug (/sdl acik)
-//    delete'ten sonra p'ye bilerek 0x8123 yazar; boylece *p hemen access
-//    violation ile coker ve hata gizlenmez.
+//    behavior). Sessizce "calisiyor" gorunmesi en tehlikeli hali. Visual
+//    Studio Debug (/sdl acik) delete'ten sonra p'ye de bilerek 0x8123 yazar;
+//    boylece *p hemen access violation ile coker.
 //
 // 4. p = NULL: POINTER'I TEMIZLEMEK
 //    p = NULL;
-//    p'ye "hicbir yeri gostermiyorum" degeri yazilir. delete object'i yok
-//    eder, bu satir pointer'i temizler; iki ayri istir.
-//
-//        p      | 1100 (stack) | 0
+//    Heap'e hic dokunmaz. Sadece stack'teki p'ye "hicbir yeri gostermiyorum"
+//    degerini yazar. delete heap'teki cizgiyi kaldirir, bu satir stack'teki
+//    adresi temizler; iki ayri istir (tablonun son satiri).
 //
 //    Neden: dangling bir adres disaridan gecerli bir adresten ayirt
 //    edilemez, NULL edilebilir. func bunu kullanir:
-//      if (p != NULL)  -> NULL'u dereference etmek programi cokertir;
-//                         fonksiyon kendini bu ihtimale karsi korur.
+//      if (p != NULL)  -> NULL'u dereference etmek undefined behavior'dir;
+//                         pratikte isletim sistemi 0 civarini korudugu icin
+//                         program aninda coker. fonksiyon kendini korur.
 //    func'taki p, main'deki p'nin kopyasidir (ayni isim, farkli scope).
 //    Bu programda func cagrilmiyor; NULL kontrolunun deseni icin duruyor.
 //
-//    Tuzak: NULL C'den kalma bir makrodur, aslinda 0. Modern C++'ta tur
-//    guvenli karsiligi nullptr'dir ve yeni kodda o yazilir.
+//    Tuzak: NULL C'den kalma bir makrodur, aslinda 0, yani bir int; yanlis
+//    overload'a gidebilir. Modern C++'ta nullptr yazilir: tipi
+//    std::nullptr_t'dir, her pointer tipine donusur ama int'e donusmez.
 //
 // 5. AYNI POINTER, YENI OBJECT
 //    p = new int;  -> heap'te yeni object (6000), adresi ayni p'ye yazilir.
