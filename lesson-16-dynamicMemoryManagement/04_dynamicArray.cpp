@@ -1,3 +1,10 @@
+// Harita: boyutu program CALISIRKEN belli olan bir dizi heap'te new[] ile
+// olusturulur, delete[] ile iade edilir. Akilda kalacak:
+// - Stack dizisinin boyutu derleme zamaninda bilinmeli; bilinmiyorsa yer
+//   heap'ten istenir.
+// - p sadece ilk elemanin adresidir; boyutu bilmez, n'i ayrica tutarsin.
+// - new -> delete, new[] -> delete[]. Karistirmak undefined behavior.
+
 #include <iostream>
 using namespace std;
 
@@ -27,107 +34,80 @@ int main()
 	return 0;
 }
 
-// =====================================================================
-// KODUN ACIKLAMASI
-// =====================================================================
-// Konu: dinamik dizi. Boyutu program CALISIRKEN kullanicinin belirledigi
-// bir dizi, heap'te new[] ile olusturulup delete[] ile iade ediliyor.
-// Adresler okunabilsin diye secildi (n = 3, dizi heap'te 5000'den
-// baslasin). Gercek adresler hex'tir ve her calistirmada degisir.
+// Adresler okunabilsin diye secildi: n = 3, dizi heap'te 5000'den baslar.
+// Gercek adresler hex'tir ve her calistirmada degisir. new/delete ve
+// dangling pointer: nullpointer.cpp bolum 2-3.
 //
-// SATIR: #include <iostream>
-//   cout, cin ve endl'i iceren standart kutuphane header'ini ekler.
+// 1. NEDEN new: BOYUT DERLEME ZAMANINDA BILINMIYOR
+//    cin >> n;  -> boyut ancak burada, program calisirken (run time) belli
+//                  olur.
+//    Normal bir dizi (int arr[5];) stack'te durur. Derleyici fonksiyonun
+//    stack yerlesimini program calismadan cizer; bu yuzden boyutun DERLEME
+//    zamaninda bilinmesi gerekir. int arr[n]; standart C++'ta gecersizdir:
+//    Visual Studio derleme hatasi verir. g++ bunu bir uzanti olarak kabul
+//    eder ama -pedantic ile uyarir:
 //
-// SATIR: using namespace std;
-//   std:: yazmadan cout, cin, endl kullanmayi saglar.
+//      warning: ISO C++ forbids variable length array 'arr' [-Wvla]
 //
-// SATIR: int main()
-//   Programin giris noktasi.
+//    Boyutu calisma zamaninda belli olan dizinin yeri de calisma zamaninda,
+//    heap'ten istenir.
 //
-// SATIR: int n;
-//   Dizinin eleman sayisini tutacak degisken. Henuz baslatilmadi;
-//   bir sonraki cin ile dolduruluyor.
+// 2. new int[n]: ARDISIK n OBJECT, TEK ADRES
+//    int *p = new int[n];
+//    Heap'te n tane int object'i YAN YANA olusturulur (n = 3 icin 12 bayt).
+//    p'ye sadece ILK elemanin adresi yazilir.
 //
-// SATIR: cout << "Lutfen kac adet tamsayi icerecegini yaziniz: ";
-//   Kullaniciya boyutu sorar.
+//        isim   | adres        | deger
+//        p      | stack        | 5000
+//        p[0]   | 5000 (heap)  | ???
+//        p[1]   | 5004 (heap)  | ???
+//        p[2]   | 5008 (heap)  | ???
 //
-// SATIR: cin >> n;
-//   Boyut ancak BURADA, program calisirken belli olur (run time).
+//    - Elemanlar baslatilmaz: Visual Studio Debug'da okunursa 0xCDCDCDCD
+//      (-842150451) gorulur. new int[n]() yazilsa hepsi 0 ile baslardi.
+//      Burada ilk dongu hepsini doldurdugu icin sorun yok.
+//    - p'nin tipi int*: tek bir int'in adresi. "Kac eleman var" bilgisini
+//      tasimaz. Boyut n degiskeninde ayrica tutulmak zorunda. Bu yuzden
+//      diziyi tek seferde toplayan ya da basan hazir bir islem yoktur;
+//      gezme isini donguyle sen yaparsin.
 //
-// SATIR: int *p = new int[n];
-//   HEAP'te n tane int'lik ARDISIK bir blok ayrilir (n = 3 icin 12 bayt),
-//   ilk elemanin adresi (5000) p'ye yazilir.
-//       p      | stack | 5000
-//       p[0]   | 5000  | ???
-//       p[1]   | 5004  | ???
-//       p[2]   | 5008  | ???
-//   Neden new? Normal bir dizi (int arr[5];) stack'te durur ve boyutu
-//   DERLEME zamaninda bilinmek zorundadir: derleyici fonksiyonun stack
-//   yerlesimini program calismadan cizer. n ise ancak calisma sirasinda
-//   belli oldugu icin int arr[n]; standart C++'ta gecersizdir (Visual
-//   Studio'da derleme hatasi). Boyutu calisma zamaninda belli olan
-//   dizinin yeri de calisma zamaninda, heap'ten istenir.
-//   new int[n] elemanlari BASLATMAZ: deger yazilmadan okunursa Visual
-//   Studio Debug'da 0xCDCDCDCD (-842150451) gorunur. new int[n]() yazilsa
-//   hepsi 0 ile baslardi. Burada bir sonraki dongu hepsini doldurdugu
-//   icin sorun yok.
-//   Dikkat: p sadece ILK elemanin adresini tutar; "kac eleman var"
-//   bilgisini tasimaz. Boyut n degiskeninde ayrica tutulmak zorunda.
+// 3. p[i] = *(p + i)
+//    p[i]: p'den i ELEMAN ileri git, oradaki object. p + i adrese i degil
+//    i * sizeof(int) = i * 4 bayt ekler; pointer aritmetigi tipe bakar.
+//    p[1] -> 5000 + 1*4 = 5004. Test: &p[1] == p + 1 -> 1 (true).
 //
-// SATIR: for (int i = 0;i < n;i++) {
-//   i = 0 .. n-1: dizinin gecerli indisleri. Kosul i < n; i <= n
-//   yazilsaydi son turda p[n]'e, yani dizinin DISINA yazilirdi
-//   (buffer overflow).
+//    Dongu sinirlari: gecerli indisler 0 .. n-1, kosul i < n. i <= n
+//    yazilsaydi son turda p[n]'e, yani dizinin DISINA yazilirdi (buffer
+//    overflow). Derleyici bunu yakalamaz; p sinir bilmez (bolum 2).
 //
-// SATIR: cin >> p[i];
-//   p[i] ile *(p + i) aynidir: p'den i eleman (i * 4 bayt) ileri git,
-//   oraya kullanicinin yazdigi sayiyi koy. Pointer uzerinde [] kullanimi
-//   normal dizideki gibi calisir.
-//   cin her seferinde girdi tamponundan SIRADAKI sayiyi alir. Kullanici
-//   n'den fazla sayi yazarsa fazlasi dizinin arkasina tasmaz; tamponda
-//   bekler ve bu programda hic okunmaz.
+//    cin >> p[i]; girdi tamponundan SIRADAKI sayiyi alir. Kullanici n'den
+//    fazla sayi yazarsa fazlasi diziye tasmaz; tamponda bekler, bu programda
+//    hic okunmaz.
 //
-// SATIR: }   (ilk dongunun sonu)
-//   n eleman dolduruldu. n = 3 ve girdi 1 2 3 icin: p = {1, 2, 3}.
+//    sum = 0 baslatilmasi sart: += cop bir degere eklenirdi.
+//    Girdi 1 2 3: p = {1, 2, 3}, sum = 6.
 //
-// SATIR: int sum = 0;
-//   Toplami tutacak degisken; += ile birikecegi icin 0 ile baslatilmasi
-//   sart (baslatilmasa cop degere eklenirdi).
+// 4. delete[]: new[]'IN ESI
+//    delete[] p;
+//    new[] ile alinan blok delete[] ile iade edilir. new -> delete,
+//    new[] -> delete[]; birini digerinin yerine kullanmak undefined
+//    behavior'dir. Neden: new[] blogun kac elemanli oldugunu kendi
+//    kayitlarinda tutar ve delete[] o kaydi kullanir; duz delete tek object
+//    varsayar.
+//    Visual Studio Debug blogun hemen onune ve arkasina 4 baytlik "nobetci"
+//    alanlar (0xFDFDFDFD) koyar ve delete[] sirasinda kontrol eder. Bolum
+//    3'teki overflow olmussa burada "HEAP CORRUPTION DETECTED" verir; yani
+//    hata yazildigi yerde degil, iade aninda yakalanir.
+//    delete[] p'den sonra p dangling kalir; program hemen bittigi icin
+//    kullanilmiyor.
 //
-// SATIR: for (int i = 0;i < n;i++) {
-//   Dizinin elemanlarini tek tek gezmek icin ikinci dongu. Dizinin
-//   tamamini tek seferde toplayan ya da basan hazir bir islem yoktur:
-//   p sadece bir baslangic adresi oldugundan uzunlugu bilen sensin ve
-//   gezme isini donguyle sen yaparsin.
-//
-// SATIR: sum += p[i];
-//   sum = sum + p[i]. Her turda bir eleman toplama eklenir.
-//
-// SATIR: }   (ikinci dongunun sonu)
-//   1 + 2 + 3 = 6.
-//
-// SATIR: cout << "Sum: " << sum << endl;
-//   Toplami basar: Sum: 6.
-//
-// SATIR: delete[] p;
-//   new[] ile alinan blok delete[] ile (koseli parantezli) iade edilir.
-//   new -> delete, new[] -> delete[]; birini digerinin yerine kullanmak
-//   undefined behavior'dir. Bu satir olmasaydi blok iade edilmeden
-//   kalirdi (memory leak).
-//   Visual Studio Debug, delete[] sirasinda blogun hemen onundeki ve
-//   arkasindaki 4 baytlik "nobetci" alanlari (0xFDFDFDFD) kontrol eder;
-//   dizinin disina yazilmissa burada "HEAP CORRUPTION DETECTED" verir.
-//   delete[] p'den sonra p hala eski adresi tutar (dangling pointer);
-//   program hemen bittigi icin burada kullanilmiyor. p devam edecek
-//   olsaydi p = nullptr; yazmak iyi bir aliskanlik olurdu.
-//
-// SATIR: return 0;
-//   Program basariyla biter; n, sum ve p (stack) otomatik silinir.
+//    Tuzak ve modern C++: bu desenin butun isini (boyutu tutmak, sinir,
+//    delete[]) std::vector<int> v(n); tek basina yapar. Gercek kodda dinamik
+//    dizi icin new[] yerine vector yazilir.
 //
 // BEKLENEN CIKTI (n = 3, girdi 1 2 3):
 //   Lutfen kac adet tamsayi icerecegini yaziniz: 3
 //   1 2 3
 //   Sum: 6
 //
-// =====================================================================
 // COMPILE: g++ -std=c++17 -Wall -Wextra dynamicarray.cpp -o program
