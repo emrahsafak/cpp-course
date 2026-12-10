@@ -1,3 +1,10 @@
+// Harita: new ile heap'ten kutu alinir, delete ile iade edilir, p = NULL ile
+// pointer temizlenir. Akilda kalacak olan:
+// - delete kutuyu siler, pointer'i silmez; p eski adresi tutmaya devam eder.
+// - Iade edilmis adresi tutan pointer dangling'dir; NULL'a cekmek onu
+//   kontrol edilebilir hale getirir.
+// - Her new'e tam bir delete: leak yok.
+
 #include <iostream>
 using namespace std;
 
@@ -28,93 +35,78 @@ int main()
 	return 0;
 }
 
-// =====================================================================
-// KODUN ACIKLAMASI
-// =====================================================================
-// Konu: new / delete ve NULL pointer.
-// STACK : yerel degiskenler (p'nin KENDISI). Fonksiyon bitince otomatik
-//         silinir.
-// HEAP  : new ile istenen kutular. Otomatik silinmez; delete ile elle iade
-//         edilir.
-// Adresler okunabilsin diye secildi (p'nin kendi kutusu 1100, heap
-// kutulari 5000 ve 6000). Gercek adresler hex'tir ve her calistirmada
-// degisir; iade edilen bir heap adresi sonraki new'e tekrar verilebilir.
+// Adresler okunabilsin diye secildi: p'nin kendi kutusu 1100 (stack), heap
+// kutulari 5000 ve 6000. Gercek adresler hex'tir ve her calistirmada degisir.
 //
-// SATIR: #include <iostream>
-//   cout ve endl'i iceren standart kutuphane header'ini ekler.
+// 1. STACK VE HEAP: p NEREDE, KUTU NEREDE
+//    STACK: yerel degiskenler. main bitince otomatik silinir. p'nin KENDISI
+//    burada yasar (x64'te 8 bayt).
+//    HEAP: new ile istenen kutular. Otomatik silinmez; delete ile elle iade
+//    edilir.
 //
-// SATIR: using namespace std;
-//   std:: yazmadan cout, endl kullanmayi saglar.
+//    int *p = new int;
+//    - new int: heap'te 4 baytlik ISIMSIZ bir kutu ayirir, adresini (5000)
+//      dondurur. Kutuyu baslatmaz; icinde cop deger vardir.
+//    - p'nin stack kutusuna 5000 yazilir.
 //
-// SATIR: void func(int *p)
-//   int* parametre alan, deger dondurmeyen bir fonksiyon. Cagrildiginda
-//   arguman olan ADRES bu p'ye kopyalanir (75. videodaki kural). Bu p,
-//   main'deki p'den ayri bir degiskendir; ayni isim, farkli scope.
-//   Not: bu programda func hic cagrilmiyor; NULL kontrolunun bir fonksiyon
-//   icinde nasil kullanildigini gostermek icin tanimli.
+//        isim   | adres        | icerik
+//        p      | 1100 (stack) | 5000
+//        (yok)  | 5000 (heap)  | ???
 //
-// SATIR: if (p != NULL)
-//   Gelen pointer bir yeri gosteriyor mu diye kontrol eder. Fonksiyon,
-//   kendisine NULL gonderilme ihtimaline karsi kendini korur:
-//   NULL'u dereference etmek programi cokertir.
+//    *p = 5;  -> 5000'e git, 5 yaz. cout 5 basar.
 //
-// SATIR: cout << *p << endl;
-//   Sadece p gecerliyse calisir: gosterdigi degeri basar.
-//   if'in suslu parantezi yok; tek satirlik govde sadece bu satirdir.
+// 2. delete KUTUYU SILER, POINTER'I DEGIL
+//    delete p;
+//    p'nin GOSTERDIGI kutu (5000) iade edilir. p'nin kendisi stack'te
+//    durmaya devam eder ve icinde hala 5000 yazar:
 //
-// SATIR: int main()
-//   Programin giris noktasi.
+//        p      | 1100 (stack) | 5000   <- artik bize ait olmayan adres
+//        (yok)  | 5000 (heap)  | iade edildi
 //
-// SATIR: int *p = new int;
-//   - new int: HEAP'te 4 baytlik ISIMSIZ bir kutu ayrilir, adresi (5000)
-//     dondurulur. new int kutuyu baslatmaz; icinde cop deger vardir.
-//   - int *p: STACK'te p'nin kendi kutusu (x64'te 8 bayt), icine 5000.
-//       p      | 1100 (stack) | 5000
-//       [isim] | 5000 (heap)  | ???
+//    Bu haldeki pointer DANGLING POINTER'dir: gecersiz bir adresi tutan
+//    pointer. *p kullanmak use-after-free'dir (undefined behavior): bazen
+//    eski degeri basar, bazen cop, bazen cokme. Sessizce "calisiyor"
+//    gorunmesi en tehlikeli hali. Visual Studio Debug (/sdl acik) delete'ten
+//    sonra p'ye bilerek 0x8123 yazar; boylece *p hemen access violation ile
+//    coker ve hata gizlenmez.
 //
-// SATIR: *p = 5;
-//   5000'e git, 5 yaz.
+// 3. p = NULL: POINTER'I TEMIZLEMEK
+//    p = NULL;
+//    p'ye "hicbir yeri gostermiyorum" degeri yazilir. delete kutuyu iade
+//    eder, bu satir pointer'i temizler; iki ayri istir.
 //
-// SATIR: cout << *p << endl;
-//   5 basar.
+//        p      | 1100 (stack) | 0
 //
-// SATIR: delete p;
-//   p'nin GOSTERDIGI heap kutusu (5000) iade edilir. p'nin kendisi
-//   silinmez; icinde hala 5000 yazar ama o adres artik bize ait degil.
-//   Bu haldeki pointer'a DANGLING POINTER denir; *p kullanmak
-//   use-after-free'dir (undefined behavior). Visual Studio Debug modunda
-//   delete'ten sonra p'ye bilerek 0x8123 yazar; *p hemen "access
-//   violation" ile coker.
+//    Neden: dangling bir adres disaridan gecerli bir adresten ayirt
+//    edilemez, NULL edilebilir. func bunu kullanir:
+//      if (p != NULL)  -> NULL'u dereference etmek programi cokertir;
+//                         fonksiyon kendini bu ihtimale karsi korur.
+//    func'taki p, main'deki p'nin kopyasidir (ayni isim, farkli scope).
+//    Bu programda func cagrilmiyor; NULL kontrolunun deseni icin duruyor.
 //
-// SATIR: p = NULL;
-//   p'yi bosaltir: "hicbir yeri gostermiyorum". delete kutuyu iade eder,
-//   bu satir pointer'i temizler; iki ayri istir. Boylece p yanlislikla
-//   kullanilirsa NULL kontrolu (func'taki gibi) bunu yakalayabilir.
-//   NULL C'den kalma bir makrodur (0); modern C++'ta tur guvenli karsiligi
-//   nullptr'dir.
+//    Tuzak: NULL C'den kalma bir makrodur, aslinda 0. Modern C++'ta tur
+//    guvenli karsiligi nullptr'dir ve yeni kodda o yazilir.
 //
-// SATIR: p = new int;
-//   Heap'te YENI bir kutu (6000), adresi ayni p'ye yazilir. p tekrar
-//   kullanilabilir; sadece eski adres artik tutulmuyor.
+// 4. AYNI POINTER, YENI KUTU
+//    p = new int;  -> heap'te yeni kutu (6000), adresi ayni p'ye yazilir.
+//    *p = 10;      -> 6000'e 10. cout 10 basar.
 //
-// SATIR: *p = 10;
-//   6000'e 10 yazilir.
+//        p      | 1100 (stack) | 6000
+//        (yok)  | 6000 (heap)  | 10
 //
-// SATIR: cout << *p << endl;
-//   10 basar.
+//    Pointer bir degiskendir; icindeki adres degistirilebilir. Iade edilen
+//    bir adres sonraki new'e tekrar verilebilir, yani 6000 aslinda 5000 de
+//    olabilir. Dangling pointer'i tehlikeli yapan da budur: eski pointer
+//    habersizce baska birinin yeni kutusunu gosterebilir.
 //
-// SATIR: delete p;
-//   Ikinci heap kutusu iade edilir. Her new icin tam bir delete
-//   yapildigi icin programda memory leak yoktur. Bu delete'ten sonra
-//   p = NULL yazilmamis; p dangling kalir ama hemen ardindan program
-//   bittigi icin kullanilmaz.
-//
-// SATIR: return 0;
-//   Program basariyla biter. p (stack) otomatik silinir.
+// 5. SON delete VE LEAK HESABI
+//    delete p;  -> 6000 iade edilir.
+//    2 new, 2 delete: memory leak yok. Bu delete'ten sonra p = NULL
+//    yazilmamis; p dangling kalir ama program hemen bittigi icin
+//    kullanilmaz. return 0 ile p'nin stack kutusu da otomatik silinir.
 //
 // BEKLENEN CIKTI:
 //   5
 //   10
 //
-// =====================================================================
 // COMPILE: g++ -std=c++17 -Wall -Wextra nullpointer.cpp -o program
