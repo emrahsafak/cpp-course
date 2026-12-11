@@ -22,4 +22,5 @@ This repository contains my exercises and projects while learning C++.
 - [lesson 15: Pointers](lesson-15-pointers/)
 - [lesson 16: Dynamic Memory Management](lesson-16-dynamicMemoryManagement/)
 - [lesson 17: Concepts of Stack & Heap Memory](lesson-17-stack&heap/)
-- [lesson 18 Structs ](lesson-18-structs/)
+- [lesson 18: Structs ](lesson-18-structs/)
+- [lesson 19: Object Oriented Programming](lesson-19-oop/)
