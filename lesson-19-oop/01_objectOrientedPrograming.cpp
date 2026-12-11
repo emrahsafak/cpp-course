@@ -64,6 +64,19 @@ void calistir() {
 // iceren fonksiyon olsun. O zaman bakiye'nin yanlis olmasinin tek olasi
 // sebebi o fonksiyondur; arama alani 50.000 satirdan 5 satira iner.
 // Bu notun geri kalani bunun nasil calistigini adim adim kuruyor.
+//
+// TAKILDIGIN YER: "Veriyi private yapip sonra yine fonksiyonla
+// degistireceksem class'in ne anlami var?"
+// OTURTAN: kazanc kapinin kendisi degil, kapinin ICINDEKI kural.
+//   - Kapi sadece `deger = d;` yapiyorsa hicbir sey kazanilmaz; kurali
+//     olmayan veri icin public struct yeterli (struct Nokta { int x, y; }).
+//   - Kapi kural iceriyorsa uc sey kazanilir:
+//     1. Kural atlanamaz: demo0'daki h.bakiye -= 500; derlenmez.
+//     2. Hata arama alani daralir: bakiye yanlissa suclu sadece kapilardir.
+//     3. Ic yapi degisebilir: double bakiye -> long long kurus yapilinca
+//        sadece kapilarin ici degisir, cagiran satirlar aynen kalir.
+//   Pratik kural: "bu deger asla soyle olmamali" diyebiliyorsan private +
+//   kapi; diyemiyorsan public struct.
 
 // ============================================================================
 // 1. CLASS = PLAN, OBJECT = PLANDAN URETILEN SEY
@@ -79,6 +92,23 @@ void calistir() {
 //   var, kim neye erisebilir". Bu bilgi makine koduna gomulur.
 // - Calisma zamani (run time): exe'de "Otomobil" diye bir sey yoktur. Sadece
 //   "su adresten itibaren 32 byte ayir, 8. byte'a yaz" gibi komutlar vardir.
+//
+// TAKILDIGIN YER: "Class bellekte yer ayirmiyorsa renk ve km'nin bilgisi
+// (kac byte, nerede) nerede tutuluyor? Bir object'in Otomobil oldugu nasil
+// biliniyor?"
+// OTURTAN: bilgi DERLEYICININ kendi belleginde, derleme suresince tutulur
+// ve islem bitince her erisim SABIT BIR SAYIYA donusur.
+//   yazdigin:   a.km = 1500;
+//   derleyici:  "a stack'te rbp-64'te, km offset 40'ta"
+//   exe'de:     mov dword ptr [rbp-24], 1500     (-64 + 40 = -24)
+//   (adresler ornek; g++ -O0 ciktisinda gercekten: mov DWORD PTR -32[rbp], 1500)
+// Makine kodunda "Otomobil" de "km" de yoktur; sadece adres + offset
+// vardir. Object de tipini bilmez: a'nin 48 byte'inda "ben Otomobil'im"
+// yazan bir alan yok. Tipi bilen, o byte'lara erisen KODdur; kod da tipi
+// derleme aninda ogrenip sayilara gommustur.
+// Debugger nasil "a.renk" gosteriyor? Visual Studio Debug derlemede ayrica
+// bir .pdb dosyasi uretir (isimler, tipler, offset'ler). Exe onu kullanmaz;
+// sadece debugger okur. Silsen program aynen calisir.
 //
 // C# farki: Unity'de typeof(Car) ile calisma aninda class'i sorgulayabilirsin
 // (reflection), cunku .NET class bilgisini exe'de tasir. C++ tasimaz.
@@ -178,9 +208,31 @@ void calistir() {
     std::cout << "sizeof(Otomobil) >= sizeof(string)+sizeof(int) : "
               << (sizeof(Otomobil) >= sizeof(std::string) + sizeof(int))
               << "\n";
+
+    // == yazinca false cikar. Aradaki fark padding (asagida aciklama).
+    std::cout << "padding byte: "
+              << sizeof(Otomobil) - (sizeof(std::string) + sizeof(int))
+              << ", alignof(Otomobil): " << alignof(Otomobil) << "\n";
 }
 
 } // namespace demo3
+
+// TAKILDIGIN YER: ">= yerine == yazinca false geldi. Neden esit degil?"
+// OTURTAN: padding. CPU 8 byte'lik veriyi en hizli 8'in kati olan
+// adreslerden okur. std::string icinde pointer (8 byte) oldugu icin
+// Otomobil'in hizalamasi (alignof) 8'dir; object'in boyutu da 8'in kati
+// olmak ZORUNDA. Neden? Otomobil dizi[2]; dusun: dizi[1] tam
+// dizi[0] + sizeof(Otomobil) adresinde baslar. Boyut 44 olsaydi dizi[1]'in
+// string'i 8'in kati olmayan bir adrese duserdi.
+//
+//   MSVC x64 Debug:
+//   offset 0  .. 39 : renk (std::string, 40 byte)
+//   offset 40 .. 43 : km   (int, 4 byte)
+//   offset 44 .. 47 : padding (4 bos byte, hic kullanilmaz)
+//   sizeof = 48, oysa 40 + 4 = 44
+//
+// Kural: sizeof(class) >= alanlarin toplami. Esitlik garanti degildir.
+// (g++'ta: 32 + 4 = 36 -> 40; padding yine 4 byte.)
 
 // TAKILABILECEGIN YER: "Fonksiyonlar da her object'e kopyalaniyor mu?"
 // Hayir. Bir sonraki bolum bunu gosteriyor.
@@ -312,6 +364,60 @@ void calistir() {
 
 } // namespace demo5
 
+// TAKILDIGIN YER: "Fonksiyon yer kaplamiyorsa bos class neden 1 byte?
+// Bos class'ta object de yok, 0 olmasi gerekmiyor mu?"
+// OTURTAN: uc ayri seyi ayirmak.
+//
+//   1. class BosSinif {};  -> sadece TARIF. Bellekte 0 byte. Hic.
+//      (Fonksiyon da degisken de yok; o 1 byte fonksiyondan gelmiyor.)
+//
+//   2. sizeof(BosSinif)    -> object OLUSTURMAZ. Derleyiciye "bundan bir
+//      tane olustursam kac byte olur?" diye sorar. Cevap varsayimsal: 1.
+//      Bu programda BosSinif'ten hic object yok; gercekte 1 byte bile
+//      ayrilmadi.
+//
+//   3. BosSinif x;          -> ANCAK bu satirla object olusur ve 1 byte
+//      ayrilir. x'in turu BosSinif (int a; satirindaki int gibi: class
+//      yazmak C++'a yeni bir TUR eklemektir).
+//
+// Neden 0 degil de 1? Dizi dusun: BosSinif dizi[3];
+// Dizide her eleman bir oncekinden "tur boyutu kadar" ileridedir.
+//
+//   boyut 0 olsaydi:         boyut 1 iken:
+//   dizi[0] -> 1000          dizi[0] -> 1000
+//   dizi[1] -> 1000          dizi[1] -> 1001
+//   dizi[2] -> 1000          dizi[2] -> 1002
+//
+// 0 olsaydi uc eleman ayni adrese duser, birbirinden ayirt edilemezdi.
+// C++ kurali: her object'in kendine ait bir adresi olmali. O 1 byte'in
+// icinde hicbir sey yok; tek gorevi bir adres kaplamak.
+//
+// Bu 1 byte bir TABAN degil, YER TUTUCUDUR. Bir degisken eklenince
+// object zaten yer kaplar ve yer tutucu kaybolur:
+//
+//   class A {};                  // 1   (yer tutucu)
+//   class B { int x; };          // 4   (1 + 4 = 5 DEGIL)
+//   class C { char c; };         // 1   (1 + 1 = 2 DEGIL)
+//   class D { char c1, c2; };    // 2
+//   class E { int x; void f(){} }; // 4 (fonksiyon eklemez)
+//   class F { char c; int x; };  // 8   (1 + 4 = 5 degil: int 4'un kati
+//                                //      adreste durmak ister, char'dan
+//                                //      sonra 3 byte padding gelir)
+//
+// Kural: sizeof = degiskenlerin toplami + padding; hic degisken yoksa 1.
+//
+// OBJECT'LER NEREDE DURUR?
+// Class tanimi hicbir yerde durmaz (derleme bitince yok olur). Duran
+// object'lerdir ve yerini sen secersin, int'teki kuralin aynisi:
+//
+//   Otomobil a;                   // stack: fonksiyon bitince silinir
+//   Otomobil* p = new Otomobil;   // heap : delete edene kadar kalir
+//
+// Stack sinirli: MSVC varsayilan ~1 MB. 48 byte'lik Otomobil'den binlercesi
+// sigar ama Otomobil dizi[100000]; (~4.8 MB) stack overflow ile coker.
+// Cok sayida object icin std::vector<Otomobil>: elemanlarini kendisi heap'te
+// tutar ve bellegi otomatik yonetir.
+
 // ============================================================================
 // 6. OZETLE ZINCIR
 // ============================================================================
@@ -347,6 +453,7 @@ int main() {
 // b: mavi, km=0
 // &a != &b : true
 // sizeof(Otomobil) >= sizeof(string)+sizeof(int) : true
+// padding byte: 4, alignof(Otomobil): 8
 // --- demo4: izin verilen / verilmeyen degisiklik ---
 // fabrika cikisi: beyaz, teker=4
 // boyandi: yesil
