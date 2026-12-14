@@ -15,7 +15,7 @@
 //
 // BUYUK RESIM: OOP'nin 4 ayagi. Bu not sadece ilkini kuruyor; digerleri
 // sonraki notlarda bunun ustune biner.
-//   1. Encapsulation : veri + kurallari tek kutuda, disariya sadece kapi.  <- BU NOT
+//   1. Encapsulation : veri ve ona yazan fonksiyonlar ayni class'ta.      <- BU NOT
 //   2. Abstraction   : kullanan, kutunun icini bilmek zorunda kalmaz.
 //   3. Inheritance   : yeni class, var olan bir class'in ustune kurulur.
 //   4. Polymorphism  : ayni cagri, object'in gercek tipine gore farkli is yapar.
@@ -60,23 +60,32 @@ void calistir() {
 
 } // namespace demo0
 
-// OOP'nin cevabi: veriyi kilitle (private), ona dokunan TEK yol kurali
-// iceren fonksiyon olsun. O zaman bakiye'nin yanlis olmasinin tek olasi
-// sebebi o fonksiyondur; arama alani 50.000 satirdan 5 satira iner.
-// Bu notun geri kalani bunun nasil calistigini adim adim kuruyor.
+// OOP'nin cevabi iki parcadir ve ikisi AYRI isler yapar:
+//   1. bakiye private olur: class disindaki kod bakiye'ye dogrudan
+//      yazamaz. Bunu DERLEYICI kontrol eder (h.bakiye -= 500; derlenmez).
+//   2. bakiye'ye yazan tek yol class'in kendi fonksiyonu (paraCek) olur ve
+//      kural o fonksiyonun icindeki if'tir. Kurali if UYGULAR.
+// Sonuc: bakiye yanlissa suclu sadece class'in kendi fonksiyonlaridir;
+// arama alani 50.000 satirdan 5 satira iner.
 //
 // TAKILDIGIN YER: "Veriyi private yapip sonra yine fonksiyonla
 // degistireceksem class'in ne anlami var?"
-// OTURTAN: kazanc kapinin kendisi degil, kapinin ICINDEKI kural.
-//   - Kapi sadece `deger = d;` yapiyorsa hicbir sey kazanilmaz; kurali
-//     olmayan veri icin public struct yeterli (struct Nokta { int x, y; }).
-//   - Kapi kural iceriyorsa uc sey kazanilir:
-//     1. Kural atlanamaz: demo0'daki h.bakiye -= 500; derlenmez.
-//     2. Hata arama alani daralir: bakiye yanlissa suclu sadece kapilardir.
+// OTURTAN: private tek basina hicbir seyi KONTROL ETMEZ. Sadece "bu alana
+// kim yazabilir" sorusunu "class'in kendi fonksiyonlari" diye daraltir.
+// Degerin dogru olup olmadigini kontrol eden, o fonksiyonun icindeki if'tir.
+//   - Fonksiyon sadece `deger = d;` yapiyorsa hicbir sey kazanilmaz:
+//     disaridaki kod yine istedigi her degeri yazar, sadece araya bir
+//     fonksiyon cagrisi girer (bolum 4'te demo ile). Kurali olmayan veri
+//     icin public struct yeterli (struct Nokta { int x, y; }).
+//   - Fonksiyon if ile kural iceriyorsa uc sey kazanilir:
+//     1. Kural atlanamaz: kurali atlayan h.bakiye -= 500; derlenmez.
+//     2. Hata arama alani daralir: bakiye yanlissa sadece class'in kendi
+//        fonksiyonlarina bakarsin.
 //     3. Ic yapi degisebilir: double bakiye -> long long kurus yapilinca
-//        sadece kapilarin ici degisir, cagiran satirlar aynen kalir.
+//        sadece bu fonksiyonlarin govdesi degisir; h.paraCek(500) diye
+//        cagiran satirlar aynen kalir.
 //   Pratik kural: "bu deger asla soyle olmamali" diyebiliyorsan private +
-//   kapi; diyemiyorsan public struct.
+//   kurali iceren fonksiyon; diyemiyorsan public struct.
 
 // ============================================================================
 // 1. CLASS = PLAN, OBJECT = PLANDAN URETILEN SEY
@@ -151,7 +160,7 @@ void calistir() {
     // MSVC: error C2248: 'demo2::KartC::deger': cannot access private
     //       member declared in class 'demo2::KartC'
     // g++ : error: 'int demo2::KartC::deger' is private within this context
-    c.ayarla(5);            // tek yol: class'in izin verdigi kapi
+    c.ayarla(5);            // tek yol: class'in kendi fonksiyonu ayarla()
     std::cout << "class deger : " << c.oku() << "\n";
 }
 
@@ -245,20 +254,27 @@ void calistir() {
 // Bu, demo0'daki problemin cozumudur.
 //
 // C++'ta bunun uc araci var:
-//   - public  : herkes okuyup yazabilir         (izin VAR)
-//   - private : sadece class'in fonksiyonlari   (izin KAPIDAN = if()'den gecerek var)
-//   - const   : bir kez verilir, bir daha degismez (izin YOK)
+//   - public  : class disindaki her kod okuyup yazabilir.
+//   - private : sadece class'in kendi fonksiyonlari okuyup yazabilir
+//               (ornek: renk'e sadece boyaYap() yazar).
+//   - const   : bir kez verilir, bir daha hic degismez.
 //
 // Neden renk'i public birakmiyoruz da private + boyaYap() yapiyoruz?
-// Cunku kapi (fonksiyon) kural koyabilir. Public alan herkese "ne istersen
-// yaz" der: a.renk = ""; da gecerli olur. Fonksiyon ise bos rengi reddedebilir.
-// Bu fikrin adi encapsulation: veri ile ona dokunma kurallari ayni yerde.
+// Mekanizma iki adim:
+//   1. private, araba.renk = ""; gibi dogrudan yazmayi derleme aninda
+//      engeller. Boylece renk'e yazmanin tek yolu boyaYap() cagrisidir.
+//   2. boyaYap()'in icindeki if (yeniRenk.empty()) bos rengi reddeder.
+//      Kurali uygulayan bu if'tir; private degil.
+// private olup if olmasaydi (demo4'teki Otomobil2) araba.boyaYap("") bos
+// rengi yine yazardi: private tek basina hicbir degeri kontrol etmez.
+// Bu fikrin adi encapsulation: veri ve ona yazan fonksiyonlar ayni class'ta
+// durur, boylece kural tek bir yerde yazilir ve atlanamaz.
 
 namespace demo4 {
 
 class Otomobil {
 private:
-    std::string renk = "beyaz";   // degisebilir, ama sadece kapidan
+    std::string renk = "beyaz";   // degisebilir, ama sadece boyaYap() ile
 public:
     const int tekerSayisi = 4;    // tasarimda sabit: hic degismez
 
@@ -267,6 +283,15 @@ public:
         renk = yeniRenk;
         return true;
     }
+    std::string rengiNe() const { return renk; }
+};
+
+// Ayni class, ama fonksiyonda if YOK: private var, kural yok.
+class Otomobil2 {
+private:
+    std::string renk = "beyaz";
+public:
+    void boyaYap(const std::string& yeniRenk) { renk = yeniRenk; }
     std::string rengiNe() const { return renk; }
 };
 
@@ -280,7 +305,7 @@ void calistir() {
     araba.boyaYap("yesil");               // izin var
     std::cout << "boyandi: " << araba.rengiNe() << "\n";
 
-    bool sonuc = araba.boyaYap("");       // kapi kurali reddeder
+    bool sonuc = araba.boyaYap("");       // boyaYap()'in if'i reddeder
     std::cout << "bos renk kabul edildi mi: " << std::boolalpha << sonuc
               << ", renk hala: " << araba.rengiNe() << "\n";
 
@@ -288,6 +313,11 @@ void calistir() {
     // g++ : error: 'std::string demo4::Otomobil::renk' is private within
     //       this context
     // MSVC: error C2248 (ayni anlam: private)
+
+    Otomobil2 araba2;                     // private var, if yok
+    araba2.boyaYap("");
+    std::cout << "if olmadan renk: \"" << araba2.rengiNe()
+              << "\" (bos renk yazildi)\n";
 
     // araba.tekerSayisi = 3;
     // g++ : error: assignment of read-only member
@@ -458,6 +488,7 @@ int main() {
 // fabrika cikisi: beyaz, teker=4
 // boyandi: yesil
 // bos renk kabul edildi mi: false, renk hala: yesil
+// if olmadan renk: "" (bos renk yazildi)
 // --- demo5: tek fonksiyon, farkli this ---
 //   ben kirmizi, this == &a : true
 //   ben mavi, this == &b : true
