@@ -246,7 +246,7 @@ void calistir() {
 //
 // C++'ta bunun uc araci var:
 //   - public  : herkes okuyup yazabilir         (izin VAR)
-//   - private : sadece class'in fonksiyonlari   (izin KAPIDAN gecerek)
+//   - private : sadece class'in fonksiyonlari   (izin KAPIDAN = if()'den gecerek var)
 //   - const   : bir kez verilir, bir daha degismez (izin YOK)
 //
 // Neden renk'i public birakmiyoruz da private + boyaYap() yapiyoruz?
