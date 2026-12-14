@@ -251,7 +251,7 @@ void calistir() {
 //
 // Neden renk'i public birakmiyoruz da private + boyaYap() yapiyoruz?
 // Cunku kapi (fonksiyon) kural koyabilir. Public alan herkese "ne istersen
-// yaz" der: a.renk = ""; da gecerli olur. Kapi ise bos rengi reddedebilir.
+// yaz" der: a.renk = ""; da gecerli olur. Fonksiyon ise bos rengi reddedebilir.
 // Bu fikrin adi encapsulation: veri ile ona dokunma kurallari ayni yerde.
 
 namespace demo4 {
