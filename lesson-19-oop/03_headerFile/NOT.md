@@ -288,13 +288,119 @@ Kod dogru calisiyordu. Dosyalardaki duzenlemeler sunlar ve sebepleri:
 
 ---
 
-## 7. OZETLE ZINCIR
+## 7. BUILD VE CALISMA: IKI AYRI ZAMAN
+
+### TAKILDIGIN YER
+
+Bolum 3'u okuyunca kafanda su resim olustu: "her `.cpp` disaridan bilgi
+alamiyorsa ve program `main`'den basliyorsa, calisan sadece `main.cpp`'dir;
+diger `.cpp`'ler `main`'den baslanarak sirayla, fonksiyon gibi okunuyor."
+Iki ayri zamani tek zaman sandin: **build** (exe uretilirken) ve **calisma**
+(exe calisirken).
+
+### OTURTAN
+
+**Build zamani.** Visual Studio'nun Build'i (g++'in tek komutu) uc asamadir:
+
+1. **Preprocess:** her `.cpp` icin `#include` metni yapistirilir (bolum 2).
+2. **Compile:** her `.cpp` digerlerinden bagimsiz bir `.obj` olur. Siranin
+   onemi yok, `main.cpp`'nin bir onceligi yok; her dosya ayni header'lari
+   okudugu icin hangi sirayla derlenirse derlensin ayni `.obj` cikar.
+3. **Link:** `.obj`'ler tek exe olur.
+
+**Calisma zamani.** Isletim sistemi exe'yi yukler ve `main()`'den baslar.
+`main` `ruhsatBelgesiGoster()`'i cagirinca program, `Otomobil.cpp`'den gelen
+makine koduna atlar ve geri doner. Exe'nin icinde "hangi dosyadan geldi"
+bilgisi yoktur; tek dosyali programdaki iki fonksiyon cagrisindan farksizdir.
+
+Yani `.cpp` dosyalari sirayla calistirilan seyler degil, **kodu tasiyan
+kutulardir**. "Birbirini gorememe" sadece compile asamasinda gecerlidir;
+calisirken hepsi tek programdir.
+
+### `.obj` tam olarak ne?
+
+**Object file:** bir `.cpp`'nin makine koduna cevrilmis ama tek basina
+calistirilamayan hali. Icinde o dosyanin fonksiyonlarinin makine kodu
+(`T`) ve "bunu baska yerde ariyorum" isaretleri (`U`) vardir (bolum 3).
+
+**Sadece `.cpp`'ler `.obj` olur.** Header kendi basina derlenmez; icerigi
+`#include` ile bir `.cpp`'ye kopyalanir ve o `.cpp`'nin `.obj`'sinin parcasi
+olur. Projede 3 `.cpp` ve 5 `.h` varsa 3 `.obj` cikar.
+
+Deney, asamalari tek tek calistirmak:
+
+```
+g++ -std=c++17 -Wall -Wextra -c Otomobil.cpp     -> Otomobil.o  (sadece compile)
+g++ -std=c++17 -Wall -Wextra -c main.cpp         -> main.o
+ls                                               -> Otomobil.h  Otomobil.o  main.o
+g++ main.o Otomobil.o -o oto                     -> sadece link
+./oto                                            -> Model       : BMW ...
+```
+
+`Otomobil.h` icin bir `.o` olusmadi. Simdi `Otomobil.o`'yu linke vermeden:
+
+```
+g++ main.o -o oto
+ld: main.o: in function `main':
+    undefined reference to `Otomobil::ruhsatBelgesiGoster() const'
+collect2: error: ld returned 1 exit status
+```
+
+`main.o` saglamdi; eksik olan parcaydi. Visual Studio'da `Otomobil.cpp`'yi
+"Exclude From Project" yapmak ayni seydir: dosya diskte durur ama derlenmez,
+`.obj`'si olusmaz ve linker `LNK2019` verir. Bir `.cpp`'yi projeye
+**eklemek** bu yuzden onemlidir.
+
+### Linker kim?
+
+Derleyiciden **ayri bir program**: MSVC'de `link.exe`, g++'ta `ld`
+(hata mesajindaki `ld returned 1` oradan). Build'de derleyici bitince
+otomatik calisir. Derleyici tek dosyaya bakar, linker hepsine birden;
+"baska dosyada gercekten var mi" sorusunu bu yuzden o cevaplar. Isleri:
+
+1. Her `U`'yu bir `T` ile eslestirip bos adresi doldurur. Yoksa `LNK2019`.
+2. Ayni isimde iki `T` gorurse durur. `LNK2005` (bolum 4, Hata 3).
+3. Tum `.obj`'lerin kodunu ve verisini tek exe formatinda paketler ve
+   baslangic noktasini isaretler.
+4. **Kutuphaneleri baglar.** `std::cout`'un kodunu sen yazmadin. Deney:
+
+   ```
+   nm -C Otomobil.o          ->  U std::cout
+   nm -DC libstdc++.so.6     ->  B std::cout
+   g++ -v ... (link satiri)  ->  -lstdc++
+   ```
+
+   `Otomobil.o` `cout`'u kullaniyor ama icinde yok (`U`). Onu standart
+   kutuphane dosyasi tasiyor ve g++ linke kendiliginden ekliyor. Visual
+   Studio'da da ayni is hazir `.lib` dosyalariyla yapilir. Senin `.obj`'lerin
+   ile kutuphanenin derlenmis kodu arasinda fark yoktur; ikisi de linker
+   icin `T`/`U` tablosudur.
+
+### Hatalar hangi asamada yakalanir?
+
+| Asama | Neye bakar | Ornek | MSVC kodu |
+|---|---|---|---|
+| Compile | tek `.cpp` + header'lari: dil kurallari | eksik `;`, bildirilmemis isim, yanlis tip/parametre | `C2xxx` |
+| Link | tum `.obj`'ler: govde var mi, tek mi | govde yok, `.cpp` projede yok, cift tanim | `LNK2xxx` |
+| Calisma | programin mantigi | sifira bolme, `nullptr` dereference, dizi sinirini asmak, `delete` edilmis pointer | kod yok: crash ya da yanlis sonuc |
+
+Compile hatasi olan dosya `.obj` uretmez, link hatasinda exe olusmaz.
+Ikisini de gecen kod **gecerli C++**'tir, **dogru** oldugu anlamina gelmez:
+derleyici ne yazdigini kontrol eder, ne istedigini bilemez. Ucuncu satiri
+test ve debugger yakalar (15 ve 16'daki undefined behavior ornekleri).
+
+---
+
+## 8. OZETLE ZINCIR
 
 ```
 #include       -> metni kopyala (preprocessor)
 #pragma once   -> ayni .cpp'ye bir kez kopyala
-compile        -> her .cpp tek basina .obj olur; bilmedigi fonksiyonlara U koyar
-link           -> her U icin tek bir T bulur; yoksa LNK2019, ikiyse LNK2005
+compile        -> her .cpp tek basina, sirasiz .obj olur; bilmedigi fonksiyonlara U koyar
+                  header asla .obj olmaz
+link           -> ayri program; her U icin tek bir T bulur (kutuphaneler dahil)
+                  yoksa LNK2019, ikiyse LNK2005
+calisma        -> main() baslar, hangi .cpp'den geldigine bakmadan fonksiyonlari cagirir
 header         -> bildirim (herkes gorsun diye)
 .cpp           -> govde (linker tek bir tane bulsun diye)
 ```
