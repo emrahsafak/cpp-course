@@ -290,15 +290,9 @@ Kod dogru calisiyordu. Dosyalardaki duzenlemeler sunlar ve sebepleri:
 
 ## 7. BUILD VE CALISMA: IKI AYRI ZAMAN
 
-### TAKILDIGIN YER
-
-Bolum 3'u okuyunca kafanda su resim olustu: "her `.cpp` disaridan bilgi
-alamiyorsa ve program `main`'den basliyorsa, calisan sadece `main.cpp`'dir;
-diger `.cpp`'ler `main`'den baslanarak sirayla, fonksiyon gibi okunuyor."
-Iki ayri zamani tek zaman sandin: **build** (exe uretilirken) ve **calisma**
-(exe calisirken).
-
-### OTURTAN
+Bolum 3'teki "her `.cpp` digerini gormez" kurali sadece **build** icin
+gecerlidir. Exe'nin uretildigi build zamani ile exe'nin calistigi calisma
+zamani iki ayri zamandir ve farkli kurallarla isler.
 
 **Build zamani.** Visual Studio'nun Build'i (g++'in tek komutu) uc asamadir:
 
@@ -313,8 +307,8 @@ Iki ayri zamani tek zaman sandin: **build** (exe uretilirken) ve **calisma**
 makine koduna atlar ve geri doner. Exe'nin icinde "hangi dosyadan geldi"
 bilgisi yoktur; tek dosyali programdaki iki fonksiyon cagrisindan farksizdir.
 
-Yani `.cpp` dosyalari sirayla calistirilan seyler degil, **kodu tasiyan
-kutulardir**. "Birbirini gorememe" sadece compile asamasinda gecerlidir;
+Yani `.cpp` dosyalari calistirilan seyler degil, **kodu tasiyan
+kutulardir**; calisan tek akis `main()`'den baslar. "Birbirini gorememe" sadece compile asamasinda gecerlidir;
 calisirken hepsi tek programdir.
 
 ### `.obj` tam olarak ne?
