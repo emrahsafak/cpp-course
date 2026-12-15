@@ -102,8 +102,13 @@ int main() { Q q; q.f(); }
 ```
 
 Visual Studio'da ayni ayar: Proje ozellikleri > C/C++ > Preprocessor >
-"Preprocess to a File" = Yes. Build edince `.cpp`'nin yaninda `.i` olusur
-(bu ayar acikken `.obj` uretilmez; deneyden sonra kapatilir).
+"Preprocess to a File" = Yes. Build edince `.i` dosyalari proje klasorunun
+icindeki `x64\Debug\` altinda olusur. Bu ayar acikken `.obj` uretilmez, bu
+yuzden build su hatayla biter (deneyden sonra ayar kapatilir):
+
+```
+LINK : fatal error LNK1104: cannot open file 'x64\Debug\main.obj'
+```
 
 > g++/clang: `g++ -E -P pe.cpp` ayni metni ekrana basar.
 
@@ -127,7 +132,8 @@ class O { public: int x = 0; };
 ```
 
 ```
-error C2011: 'O': 'class' type redefinition
+O.h(1): error C2011: 'O': 'class' type redefinition
+O.h(1): note: see declaration of 'O'
 ```
 
 `#pragma once` preprocessor'a "bu dosyayi bir `.cpp` icin en fazla bir kez
@@ -160,8 +166,19 @@ Otomobil.cpp --preprocess+compile--> Otomobil.obj --+
 main.cpp     --preprocess+compile--> main.obj     --+--link--> oto.exe
 ```
 
-Visual Studio bu dosyalari proje klasorunde `x64\Debug\` altina koyar;
-Build sonrasi orada `main.obj`, `Otomobil.obj` ve `.exe` gorulur.
+Visual Studio'da iki ayri `x64\Debug\` vardir. `.obj`'ler **proje**
+klasorundekine (`.vcxproj`'un yani), `.exe` **solution** klasorundekine
+(`.slnx`'in yani) yazilir:
+
+```
+Oto\Oto.slnx
+Oto\x64\Debug\Oto.exe
+Oto\Oto\Oto.vcxproj
+Oto\Oto\x64\Debug\main.obj  Otomobil.obj
+```
+
+Proje olusturulurken "Place solution and project in the same directory"
+secildiyse ikisi ayni klasordur.
 
 ### Compile: her `.cpp` tek basina
 
@@ -229,11 +246,19 @@ cevaplar. Isleri:
 3. Tum `.obj`'lerin kodunu ve verisini tek `.exe` formatinda paketler,
    baslangic noktasini isaretler.
 4. **Kutuphaneleri baglar.** `Otomobil.obj`'deki `UNDEF std::cout`'un govdesi
-   senin dosyalarinda yok; Visual Studio ile gelen standart kutuphanede
-   (`msvcprt.lib` / Debug'da `msvcprtd.lib`, calisirken `msvcp140.dll`).
-   Derleyici bu kutuphaneleri linke kendiliginden ekler. Linker icin senin
-   `.obj`'lerin ile kutuphanenin derlenmis kodu arasinda fark yoktur, hepsi
-   ayni isim tablosudur.
+   senin dosyalarinda yok; Visual Studio ile gelen standart kutuphanede.
+   Derleyici hangi kutuphanenin gerektigini `.obj`'nin icine yazar, linker
+   oradan okur (`dumpbin /DIRECTIVES Otomobil.obj` ciktisinda
+   `/DEFAULTLIB:...`). Hangisi oldugu derleme ayarina baglidir:
+
+   | Nasil derlendi | Ayar | `.lib` | Kod nerede |
+   |---|---|---|---|
+   | VS, Debug | `/MDd` | `msvcprtd.lib` | calisirken `MSVCP140D.dll` |
+   | VS, Release | `/MD` | `msvcprt.lib` | calisirken `MSVCP140.dll` |
+   | elle `cl` (ayarsiz) | `/MT` | `libcpmt.lib` | `.exe`'nin icine kopyalanir |
+
+   Linker icin senin `.obj`'lerin ile kutuphanenin derlenmis kodu arasinda
+   fark yoktur, hepsi ayni isim tablosudur.
 
 ```
 link main.obj Otomobil.obj /OUT:oto.exe     -> sadece link, .exe olusur
@@ -269,7 +294,7 @@ soyler:
 | Asama | Neye bakar | Ornek | Kod |
 |---|---|---|---|
 | Compile | tek `.cpp` + kopyalanan header'lar: dil kurallari | eksik `;`, bildirilmemis isim, yanlis tip/parametre, iki kez tanimlanan class | `C2xxx` |
-| Link | tum `.obj`'ler: her `UNDEF` icin tek govde var mi | govde yok, `.cpp` projede yok, ayni govde iki yerde | `LNK2xxx` |
+| Link | tum `.obj`'ler: her `UNDEF` icin tek govde var mi | govde yok, `.cpp` projede yok, ayni govde iki yerde | `LNKxxxx` |
 | Calisma | programin mantigi | sifira bolme, `nullptr` dereference, dizi siniri disi, `delete` edilmis pointer | kod yok: crash ya da yanlis sonuc |
 
 Compile hatasi olan dosya `.obj` uretmez; link hatasinda `.exe` olusmaz.
@@ -299,9 +324,9 @@ int main() { P p; p.f(); }
 ```
 cl /c m3.cpp       -> sorunsuz derlenir, m3.obj olusur
 link m3.obj
-  error LNK2019: unresolved external symbol "public: void __cdecl P::f(void)"
-                 (?f@P@@QEAAXXZ) referenced in function main
-  fatal error LNK1120: 1 unresolved externals
+  m3.obj : error LNK2019: unresolved external symbol "public: void __cdecl P::f(void)"
+           (?f@P@@QEAAXXZ) referenced in function main
+  m3.exe : fatal error LNK1120: 1 unresolved externals
 ```
 
 Compile icin bildirim yeterliydi. `UNDEF P::f` var, eslesen govde yok. Ayni
@@ -326,8 +351,8 @@ void R::f() {}                 // govde header'da, class'in DISINDA
 `a.cpp` ve `b.cpp` ikisi de `R.h`'yi include edince:
 
 ```
-error LNK2005: "public: void __cdecl R::f(void)" (?f@R@@QEAAXXZ) already defined in a.obj
-fatal error LNK1169: one or more multiply defined symbols found
+b.obj : error LNK2005: "public: void __cdecl R::f(void)" (?f@R@@QEAAXXZ) already defined in a.obj
+a.exe : fatal error LNK1169: one or more multiply defined symbols found
 ```
 
 > g++: `multiple definition of 'R::f()'; a.cpp: first defined here`.
@@ -364,17 +389,20 @@ Ikisi de "icindeki" anlamina gelir ama farkli seylerin icine bakar:
 
 `Otomobil.cpp`'deki `void Otomobil::ruhsatBelgesiGoster() const` satirinda
 `Otomobil::` zorunludur. Yazilmazsa derleyici bagimsiz bir fonksiyon
-tanimlandigini sanar. Bagimsiz fonksiyonun `this`'i yoktur, govdedeki alan
-isimleri bulunamaz:
+tanimlandigini sanar. Bagimsiz fonksiyonun `this`'i yoktur: sondaki `const`
+anlamsiz kalir, govdedeki alan isimleri bulunamaz:
 
 ```
-error C2065: 'model': undeclared identifier
-error C2065: 'renk': undeclared identifier
-error C2065: 'beygirGucu': undeclared identifier
+Otomobil.cpp(6): error C2270: 'ruhsatBelgesiGoster': modifiers not allowed on nonmember functions
+Otomobil.cpp(10): error C2065: 'model': undeclared identifier
+Otomobil.cpp(11): error C2065: 'renk': undeclared identifier
+Otomobil.cpp(12): error C2065: 'beygirGucu': undeclared identifier
 ```
 
-Ayrica class'in kendi `ruhsatBelgesiGoster`'i govdesiz kalir ve link Hata 2'yi
-verir.
+Hepsi compile hatasidir; `Otomobil.obj` olusmaz, link asamasina gecilmez.
+Fonksiyon `const` olmasaydi ve govdesi hic alan kullanmasaydi dosya
+derlenirdi. O zaman class'in kendi fonksiyonu govdesiz kalir ve cagrildigi
+yerde link Hata 2'yi verirdi.
 
 Govdenin icinde `Otomobil::model` yazmak calisir ama gereksizdir:
 `Otomobil::` ile baslayan tanimin icinde duz `model`, derleyici tarafindan
@@ -405,8 +433,9 @@ ileride gelecek.
    object'in adresi oraya verilemez. `const` kaldirilinca:
 
    ```
-   error C2662: 'void Otomobil::ruhsatBelgesiGoster(void)':
-                cannot convert 'this' pointer from 'const Otomobil' to 'Otomobil &'
+   main.cpp(24): error C2662: 'void Otomobil::ruhsatBelgesiGoster(void)':
+                 cannot convert 'this' pointer from 'const Otomobil' to 'Otomobil &'
+   main.cpp(24): note: Conversion loses qualifiers
    ```
 
    Bu bir **compile** hatasidir (`C`): header'daki imza derleyiciye yeterliydi.
