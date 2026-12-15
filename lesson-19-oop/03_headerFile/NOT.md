@@ -10,10 +10,10 @@ Her sey unutulursa akilda kalacak 3 cumle:
 
 1. `#include` dosyanin metnini oldugu yere **kopyalar**, baska hicbir sey yapmaz.
 2. Her `.cpp` **tek basina** `.obj`'ye derlenir; **linker** `.obj`'leri tek
-   exe'de birlestirir. Header, bir `.cpp`'nin baska yerdeki fonksiyonu
+   `.exe`'de birlestirir. Header, bir `.cpp`'nin baska yerdeki fonksiyonu
    cagirabilmesi icin gereken bildirimi tasir; govde tek bir `.cpp`'de durur.
-3. "Dosyalar birbirini gormez" kurali sadece build icindir. Calisirken exe tek
-   programdir, `main()`'den baslar.
+3. "Dosyalar birbirini gormez" kurali sadece build icindir. Calisirken `.exe`
+   tek programdir, `main()`'den baslar.
 
 ```
 03_headerFile/
@@ -22,12 +22,18 @@ Her sey unutulursa akilda kalacak 3 cumle:
   main.cpp       class'i KULLANAN kod
 ```
 
+Visual Studio'da F5 (ya da Build) her seyi yapar. Asamalari tek tek gormek
+icin Baslat menusunden **"Developer Command Prompt for VS"** acilir, proje
+klasorune gidilir; notta gecen `cl` (derleyici), `link` (linker) ve `dumpbin`
+(`.obj` inceleme) komutlari orada calisir. F5'in arka planda yaptigi da
+budur.
+
 ```
-g++ -std=c++17 -Wall -Wextra Otomobil.cpp main.cpp -o oto
-./oto
+cl /EHsc /std:c++17 /W4 Otomobil.cpp main.cpp /Fe:oto.exe
+oto.exe
 ```
 
-Cikti (Visual Studio'da F5 ayni sonucu verir):
+Cikti:
 
 ```
 Model       : BMW
@@ -37,6 +43,10 @@ Beygir Gucu : 280
 Model       : AUDI
 ...
 ```
+
+> Diger derleyiciler: Linux/Mac'te ayni is `g++` ya da `clang++` ile yapilir.
+> Isimler farklidir: `.obj` yerine `.o`, `.exe` yerine uzantisiz dosya,
+> `link.exe` yerine `ld`. Mekanizma aynidir.
 
 ---
 
@@ -67,7 +77,7 @@ bu tek tek derlemeden cikar.
 **preprocessor**'in komutudur. `#include "q.h"` satiri silinir, yerine `q.h`'nin
 icerigi yapistirilir. Derleyici sonucu tek bir metin olarak gorur.
 
-Deney, preprocessor ciktisini gormek (`-E`; `-P` satir isaretlerini gizler):
+Deney, preprocessor ciktisini gormek:
 
 ```cpp
 // q.h
@@ -80,14 +90,22 @@ int main() { Q q; q.f(); }
 ```
 
 ```
-g++ -E -P pe.cpp
+cl /P /EP pe.cpp          -> pe.i dosyasi olusur (/EP satir isaretlerini gizler)
+```
+
+`pe.i`'nin icerigi:
+
+```
 class Q { public: void f(); };     <- q.h'den kopyalandi
 void Q::f() {}
 int main() { Q q; q.f(); }
 ```
 
-Visual Studio karsiligi: Proje ozellikleri > C/C++ > Preprocessor >
-"Preprocess to a File".
+Visual Studio'da ayni ayar: Proje ozellikleri > C/C++ > Preprocessor >
+"Preprocess to a File" = Yes. Build edince `.cpp`'nin yaninda `.i` olusur
+(bu ayar acikken `.obj` uretilmez; deneyden sonra kapatilir).
+
+> g++/clang: `g++ -E -P pe.cpp` ayni metni ekrana basar.
 
 Tirnak ve kose parantez sadece **nerede arandigini** belirler:
 
@@ -109,12 +127,12 @@ class O { public: int x = 0; };
 ```
 
 ```
-g++ : error: redefinition of 'class O'
-MSVC: error C2011: 'O': 'class' type redefinition
+error C2011: 'O': 'class' type redefinition
 ```
 
 `#pragma once` preprocessor'a "bu dosyayi bir `.cpp` icin en fazla bir kez
-kopyala" der. Standartta tanimli esdegeri **include guard**'dir:
+kopyala" der. Visual Studio yeni header olustururken bu satiri kendisi
+ekler. Standartta tanimli esdegeri **include guard**'dir:
 
 ```cpp
 #ifndef OTOMOBIL_H
@@ -133,7 +151,7 @@ onemli oldugu bolum 5'te cikiyor.
 
 ## 3. BUILD: PREPROCESS, COMPILE, LINK
 
-Visual Studio'da Build (g++'ta tek komut) uc asamadir:
+Build uc asamadir:
 
 ```
 Otomobil.h --(#include ile kopyalanir)--+
@@ -142,11 +160,14 @@ Otomobil.cpp --preprocess+compile--> Otomobil.obj --+
 main.cpp     --preprocess+compile--> main.obj     --+--link--> oto.exe
 ```
 
+Visual Studio bu dosyalari proje klasorunde `x64\Debug\` altina koyar;
+Build sonrasi orada `main.obj`, `Otomobil.obj` ve `.exe` gorulur.
+
 ### Compile: her `.cpp` tek basina
 
-Derleyici bir `.cpp`'yi (preprocess edilmis haliyle) okurken diger `.cpp`'leri
-**hic gormez**. Bu yuzden siranin onemi yoktur: `main.cpp`'nin bir onceligi
-yok, hangi dosya once derlenirse derlensin ayni sonuc cikar.
+Derleyici (`cl.exe`) bir `.cpp`'yi (preprocess edilmis haliyle) okurken diger
+`.cpp`'leri **hic gormez**. Bu yuzden siranin onemi yoktur: `main.cpp`'nin bir
+onceligi yok, hangi dosya once derlenirse derlensin ayni sonuc cikar.
 
 Peki `main.cpp`, govdesini gormedigi `o.ruhsatBelgesiGoster()` satirini nasil
 derliyor? Header'dan iki sey biliyor:
@@ -160,71 +181,79 @@ derliyor? Header'dan iki sey biliyor:
 Govdeyi bilmesi gerekmez. Cagrinin oldugu yere bir isaret birakir: "burada
 `Otomobil::ruhsatBelgesiGoster()` cagriliyor, adresini sonra doldur."
 
-Bu asamanin ciktisi **object file**'dir (MSVC `.obj`, g++ `.o`): o `.cpp`'nin
-makine kodu ve doldurulmamis isaretleri. Tek basina calismaz. **Sadece `.cpp`
-dosyalari `.obj` olur.** Header kendi basina derlenmez; icerigi bir `.cpp`'ye
+Bu asamanin ciktisi **object file**'dir (`.obj`): o `.cpp`'nin makine kodu ve
+doldurulmamis isaretleri. Tek basina calismaz. **Sadece `.cpp` dosyalari
+`.obj` olur.** Header kendi basina derlenmez; icerigi bir `.cpp`'ye
 kopyalanir ve o `.cpp`'nin `.obj`'sinin parcasi olur. 3 `.cpp` ve 5 `.h`
 olan projeden 3 `.obj` cikar.
 
-Deney, asamalari tek tek calistirmak (`-c` = sadece compile, link yok):
+Deney, asamalari tek tek calistirmak (`/c` = sadece compile, link yok):
 
 ```
-g++ -std=c++17 -Wall -Wextra -c Otomobil.cpp main.cpp
-ls *.o                     ->  Otomobil.o  main.o       (Otomobil.h icin yok)
+cl /c /EHsc /std:c++17 /W4 Otomobil.cpp main.cpp
+dir *.obj                  ->  Otomobil.obj  main.obj    (Otomobil.h icin yok)
 ```
 
-`.o` dosyalarinin isim tablosu (`nm`):
+`.obj` dosyalarinin isim tablosu (`dumpbin /SYMBOLS`, ilgili satirlar):
 
 ```
-nm -C main.o      ->  U Otomobil::ruhsatBelgesiGoster() const
-nm -C Otomobil.o  ->  T Otomobil::ruhsatBelgesiGoster() const
-                      U std::cout
+dumpbin /SYMBOLS main.obj
+  UNDEF  ... External | ?ruhsatBelgesiGoster@Otomobil@@QEBAXXZ
+                        (public: void __cdecl Otomobil::ruhsatBelgesiGoster(void)const )
+
+dumpbin /SYMBOLS Otomobil.obj
+  SECTx  ... External | ?ruhsatBelgesiGoster@Otomobil@@QEBAXXZ  (...)
+  UNDEF  ... External | ?cout@std@@3V?$basic_ostream@...         (std::cout)
 ```
 
-`U` (undefined): "kullaniyorum ama bende yok". `T` (text): "makine kodu
-bende". Isaret dedigimiz sey `U`'dur.
+`UNDEF`: "kullaniyorum ama bende yok". `SECTx` (bir bolum numarasi): "makine
+kodu bende". Isaret dedigimiz sey `UNDEF` satiridir. Bastaki `?ruhsat...@@QEBAXXZ`
+derleyicinin isme parametre ve `const` bilgisini ekleyerek urettigi ic
+isimdir (**name mangling**); parantez icindeki okunur karsiligidir.
+
+> g++/clang: `g++ -c` ayni isi yapar, `.o` uretir. Tabloyu `nm -C` gosterir:
+> `U` = UNDEF, `T` = govde bende. Bu ornek gercekten derlenip calistirildi:
+> `main.o`'da `U Otomobil::ruhsatBelgesiGoster() const`, `Otomobil.o`'da
+> `T Otomobil::ruhsatBelgesiGoster() const` ve `U std::cout` cikiyor.
 
 ### Link: parcalari birlestirmek
 
-**Linker** derleyiciden ayri bir programdir (MSVC'de `link.exe`, g++'ta
-`ld`). Build'de derleyici bitince otomatik calisir. Derleyici tek dosyaya
-bakar, linker hepsine birden; "baska dosyada gercekten var mi" sorusunu bu
-yuzden o cevaplar. Isleri:
+**Linker** derleyiciden ayri bir programdir: `link.exe`. Build'de derleyici
+bitince Visual Studio onu otomatik calistirir. Derleyici tek dosyaya bakar,
+linker hepsine birden; "baska dosyada gercekten var mi" sorusunu bu yuzden o
+cevaplar. Isleri:
 
-1. Her `U`'yu baska bir `.obj`'deki `T` ile eslestirir ve bos adresi doldurur.
-2. Her isim icin **tam bir** `T` ister. Sifir da hata, iki de hata (bolum 5).
-3. Tum `.obj`'lerin kodunu ve verisini tek exe formatinda paketler,
+1. Her `UNDEF`'i baska bir `.obj`'deki govdeyle eslestirir ve bos adresi
+   doldurur.
+2. Her isim icin **tam bir** govde ister. Sifir da hata, iki de hata (bolum 5).
+3. Tum `.obj`'lerin kodunu ve verisini tek `.exe` formatinda paketler,
    baslangic noktasini isaretler.
-4. **Kutuphaneleri baglar.** `Otomobil.o`'daki `U std::cout`'un `T`'si senin
-   dosyalarinda yok; standart kutuphanede:
-
-   ```
-   nm -DC libstdc++.so.6     ->  B std::cout     (B: veri, kutuphanede)
-   g++ -v ... (link satiri)  ->  ... -lstdc++ ...
-   ```
-
-   g++ standart kutuphaneyi linke kendiliginden ekler; Visual Studio ayni
-   isi hazir `.lib` dosyalariyla yapar. Linker icin senin `.obj`'lerin ile
-   kutuphanenin derlenmis kodu arasinda fark yoktur, hepsi `T`/`U` tablosudur.
+4. **Kutuphaneleri baglar.** `Otomobil.obj`'deki `UNDEF std::cout`'un govdesi
+   senin dosyalarinda yok; Visual Studio ile gelen standart kutuphanede
+   (`msvcprt.lib` / Debug'da `msvcprtd.lib`, calisirken `msvcp140.dll`).
+   Derleyici bu kutuphaneleri linke kendiliginden ekler. Linker icin senin
+   `.obj`'lerin ile kutuphanenin derlenmis kodu arasinda fark yoktur, hepsi
+   ayni isim tablosudur.
 
 ```
-g++ main.o Otomobil.o -o oto       -> sadece link, exe olusur
+link main.obj Otomobil.obj /OUT:oto.exe     -> sadece link, .exe olusur
 ```
 
 Bir `.cpp`'yi Visual Studio projesine **eklemek** bu yuzden onemlidir:
-projede olmayan `.cpp` diskte dursa da derlenmez, `.obj`'si olusmaz ve
-linker eslesen `T`'yi bulamaz (bolum 5, Hata 2).
+Solution Explorer'da olmayan (ya da "Exclude From Project" yapilmis) `.cpp`
+diskte dursa da derlenmez, `.obj`'si olusmaz ve linker eslesen govdeyi
+bulamaz (bolum 5, Hata 2).
 
 ---
 
 ## 4. CALISMA ZAMANI: TEK PROGRAM
 
-Build bittiginde ortada `.cpp` yoktur, tek bir exe vardir. Isletim sistemi
-onu yukler ve `main()`'den baslar. `main` `o.ruhsatBelgesiGoster()`'e
-geldiginde program, linker'in doldurdugu adrese, yani `Otomobil.cpp`'den
-gelen makine koduna atlar, isi bitince geri doner. Exe'de "bu kod hangi
-dosyadan geldi" bilgisi yoktur; tek dosyali bir programdaki iki fonksiyon
-cagrisindan farksizdir.
+Build bittiginde ortada `.cpp` yoktur, tek bir `.exe` vardir. Windows onu
+yukler ve `main()`'den baslar. `main` `o.ruhsatBelgesiGoster()`'e geldiginde
+program, linker'in doldurdugu adrese, yani `Otomobil.cpp`'den gelen makine
+koduna atlar, isi bitince geri doner. `.exe`'de "bu kod hangi dosyadan geldi"
+bilgisi yoktur; tek dosyali bir programdaki iki fonksiyon cagrisindan
+farksizdir.
 
 `.cpp` dosyalari calistirilan seyler degil, kodu tasiyan kutulardir. Calisan
 tek akis `main()`'den baslar ve gerektikce hangi dosyadan gelmis olursa olsun
@@ -234,23 +263,26 @@ fonksiyonlari cagirir.
 
 ## 5. HATA HANGI ASAMADA CIKAR?
 
-| Asama | Neye bakar | Ornek | MSVC kodu |
+Visual Studio'nun Error List penceresinde hata kodunun ilk harfi asamayi
+soyler:
+
+| Asama | Neye bakar | Ornek | Kod |
 |---|---|---|---|
 | Compile | tek `.cpp` + kopyalanan header'lar: dil kurallari | eksik `;`, bildirilmemis isim, yanlis tip/parametre, iki kez tanimlanan class | `C2xxx` |
-| Link | tum `.obj`'ler: her `U` icin tek `T` var mi | govde yok, `.cpp` projede yok, ayni govde iki yerde | `LNK2xxx` |
+| Link | tum `.obj`'ler: her `UNDEF` icin tek govde var mi | govde yok, `.cpp` projede yok, ayni govde iki yerde | `LNK2xxx` |
 | Calisma | programin mantigi | sifira bolme, `nullptr` dereference, dizi siniri disi, `delete` edilmis pointer | kod yok: crash ya da yanlis sonuc |
 
-Compile hatasi olan dosya `.obj` uretmez; link hatasinda exe olusmaz. Ikisini
-gecen kod **gecerli C++**'tir, **dogru** oldugu anlamina gelmez: derleyici
-yazilani kontrol eder, ne istendigini bilemez. Ucuncu satiri test ve debugger
-yakalar (15 ve 16'daki undefined behavior ornekleri).
+Compile hatasi olan dosya `.obj` uretmez; link hatasinda `.exe` olusmaz.
+Ikisini gecen kod **gecerli C++**'tir, **dogru** oldugu anlamina gelmez:
+derleyici yazilani kontrol eder, ne istendigini bilemez. Ucuncu satiri test
+ve debugger yakalar (15 ve 16'daki undefined behavior ornekleri).
 
 Header/`.cpp` ayriminin kurallari bozulunca cikan uc hata, asamalarina gore:
 
 ### Hata 1 (compile): header iki kez kopyalandi
 
-Bolum 2'deki `redefinition of 'class O'`. Tek bir `.cpp`'nin icinde ayni
-class iki kez var; `#pragma once` bunu onler.
+Bolum 2'deki `C2011 'O': 'class' type redefinition`. Tek bir `.cpp`'nin
+icinde ayni class iki kez var; `#pragma once` bunu onler.
 
 ### Hata 2 (link): govde hic yok
 
@@ -265,23 +297,20 @@ int main() { P p; p.f(); }
 ```
 
 ```
-g++ -c m3.cpp                -> sorunsuz derlenir
-g++ m3.o
-  ld: m3.o: in function `main':
-      undefined reference to `P::f()'
-  collect2: error: ld returned 1 exit status
-MSVC: error LNK2019: unresolved external symbol ... referenced in function main
+cl /c m3.cpp       -> sorunsuz derlenir, m3.obj olusur
+link m3.obj
+  error LNK2019: unresolved external symbol "public: void __cdecl P::f(void)"
+                 (?f@P@@QEAAXXZ) referenced in function main
+  fatal error LNK1120: 1 unresolved externals
 ```
 
-Compile icin bildirim yeterliydi. `U P::f()` var, eslesen `T` yok. Ayni hata
-`main.o`'yu `Otomobil.o` olmadan linklerken de cikar:
+Compile icin bildirim yeterliydi. `UNDEF P::f` var, eslesen govde yok. Ayni
+hata `Otomobil.cpp` projeden cikarilinca da gelir, bu kez
+`Otomobil::ruhsatBelgesiGoster` icin.
 
-```
-g++ main.o -o oto
-  undefined reference to `Otomobil::ruhsatBelgesiGoster() const'
-```
+> g++: `undefined reference to 'P::f()'` ve `ld returned 1 exit status`.
 
-Hata mesajinda `LNK` (g++'ta `ld`) gorursen sorun kodun yaziminda degil,
+Hata Error List'te `LNK` ile basliyorsa sorun kodun yaziminda degil,
 parcalarin birlesmesindedir: eksik govde, projeye eklenmemis `.cpp`, ya da
 bildirimle govde arasinda farkli imza.
 
@@ -297,13 +326,16 @@ void R::f() {}                 // govde header'da, class'in DISINDA
 `a.cpp` ve `b.cpp` ikisi de `R.h`'yi include edince:
 
 ```
-b.cpp: multiple definition of `R::f()'; a.cpp: first defined here
-MSVC: error LNK2005: "public: void __cdecl R::f(void)" already defined in a.obj
+error LNK2005: "public: void __cdecl R::f(void)" (?f@R@@QEAAXXZ) already defined in a.obj
+fatal error LNK1169: one or more multiply defined symbols found
 ```
+
+> g++: `multiple definition of 'R::f()'; a.cpp: first defined here`.
 
 `#pragma once` burada kurtarmaz, cunku etkisi tek `.cpp` ile sinirli
 (bolum 2). `a.cpp` ve `b.cpp` ayri derlenir, ikisi de header'i bir kez
-kopyalar, ikisinin `.obj`'sinde de `T R::f()` olur. Linker iki `T` gorur.
+kopyalar, ikisinin `.obj`'sinde de `R::f`'in govdesi olur. Linker iki govde
+gorur.
 
 Istisna: govde class'in **icinde** yazilirsa (`class S { public: void f() {} };`)
 fonksiyon otomatik `inline` olur. `inline`, linker'a "bu tanim birden fazla
@@ -315,7 +347,7 @@ Kural boylece kendiliginden cikiyor:
 
 - **Header'a bildirim**, cunku onu kullanan her `.cpp`'nin derlenmesi icin
   gerekir.
-- **Govde tek bir `.cpp`'ye**, cunku linker her fonksiyon icin tam bir `T`
+- **Govde tek bir `.cpp`'ye**, cunku linker her fonksiyon icin tam bir govde
   ister.
 
 ---
@@ -336,9 +368,9 @@ tanimlandigini sanar. Bagimsiz fonksiyonun `this`'i yoktur, govdedeki alan
 isimleri bulunamaz:
 
 ```
-error: 'model' was not declared in this scope
-error: 'renk' was not declared in this scope
-error: 'beygirGucu' was not declared in this scope
+error C2065: 'model': undeclared identifier
+error C2065: 'renk': undeclared identifier
+error C2065: 'beygirGucu': undeclared identifier
 ```
 
 Ayrica class'in kendi `ruhsatBelgesiGoster`'i govdesiz kalir ve link Hata 2'yi
@@ -373,10 +405,11 @@ ileride gelecek.
    object'in adresi oraya verilemez. `const` kaldirilinca:
 
    ```
-   error: passing 'const Otomobil' as 'this' argument discards qualifiers
+   error C2662: 'void Otomobil::ruhsatBelgesiGoster(void)':
+                cannot convert 'this' pointer from 'const Otomobil' to 'Otomobil &'
    ```
 
-   Bu bir **compile** hatasidir: header'daki imza derleyiciye yeterliydi.
+   Bu bir **compile** hatasidir (`C`): header'daki imza derleyiciye yeterliydi.
 
 5. **`endl` yerine `"\n"`.** `endl` her seferinde tamponu da bosaltir
    (flush); 02'nin sonunda gecti.
@@ -390,11 +423,11 @@ ileride gelecek.
 ```
 #include       -> metni kopyala (preprocessor)
 #pragma once   -> ayni .cpp'ye bir kez kopyala
-compile        -> her .cpp tek basina, sirasiz .obj olur; bilmedigi fonksiyona U koyar
+compile (cl)   -> her .cpp tek basina, sirasiz .obj olur; bilmedigi fonksiyonu UNDEF birakir
                   header asla .obj olmaz
-link           -> ayri program; her U icin tek bir T bulur (kutuphaneler dahil)
-                  T yoksa LNK2019, iki T varsa LNK2005
-calisma        -> tek exe, main() baslar, fonksiyonlar dosyasina bakilmadan cagrilir
+link (link)    -> ayri program; her UNDEF icin tek bir govde bulur (kutuphaneler dahil)
+                  govde yoksa LNK2019, iki govde varsa LNK2005
+calisma        -> tek .exe, main() baslar, fonksiyonlar dosyasina bakilmadan cagrilir
 header         -> bildirim (herkes derleyebilsin diye)
 .cpp           -> govde (linker tek bir tane bulsun diye)
 ```
