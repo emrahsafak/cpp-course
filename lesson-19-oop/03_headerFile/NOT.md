@@ -180,6 +180,25 @@ Oto\Oto\x64\Debug\main.obj  Otomobil.obj
 Proje olusturulurken "Place solution and project in the same directory"
 secildiyse ikisi ayni klasordur.
 
+### Preprocess: derlemeden once metin isleme
+
+Preprocessor sadece `#include` degildir. Her `.cpp`'yi derleyiciden once
+bastan sona **metin olarak** isler. C++ bilmez: tip, boyut, fonksiyon, class
+diye bir sey tanimaz; sadece satirlari ve kelimeleri gorur. Yaptiklari:
+
+- `#include "x.h"`      -> satiri siler, `x.h`'nin metnini yerine yapistirir
+- `#define N 10`        -> metindeki her `N` kelimesini `10` ile degistirir
+- `#ifdef` / `#ifndef` / `#else` / `#endif` -> sarta gore aradaki satirlari
+  birakir ya da tamamen siler (include guard budur)
+- `#pragma once`        -> bu dosyayi bir `.cpp`'ye en fazla bir kez yapistirir
+- yorumlar (`//`, `/* */`) -> silinir
+
+Sonuc `#` satiri ve yorum icermeyen tek bir metindir: bolum 2'deki `.i`
+dosyasi. Derleyicinin okudugu sey `.cpp`'nin kendisi degil bu metindir. Bir
+`.cpp` ve icine yapistirilan tum header'lar birlikte bu metne
+**translation unit** denir; asagida "her `.cpp` tek basina" denince
+kastedilen budur.
+
 ### Compile: her `.cpp` tek basina
 
 Derleyici (`cl.exe`) bir `.cpp`'yi (preprocess edilmis haliyle) okurken diger
@@ -450,7 +469,10 @@ ileride gelecek.
 ## 8. OZETLE ZINCIR
 
 ```
-#include       -> metni kopyala (preprocessor)
+preprocess     -> derlemeden once metin isleme; C++ bilmez, sonuc .i
+  #include     -> metni kopyala
+  #define      -> kelimeyi degistir
+  #ifdef/#endif-> satirlari birak ya da sil
 #pragma once   -> ayni .cpp'ye bir kez kopyala
 compile (cl)   -> her .cpp tek basina, sirasiz .obj olur; bilmedigi fonksiyonu UNDEF birakir
                   header asla .obj olmaz
