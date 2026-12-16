@@ -24,3 +24,4 @@ This repository contains my exercises and projects while learning C++.
 - [lesson 17: Concepts of Stack & Heap Memory](lesson-17-stack&heap/)
 - [lesson 18: Structs ](lesson-18-structs/)
 - [lesson 19: Object Oriented Programming](lesson-19-oop/)
+- [lesson 20: Constructors & Encapsulation](lesson-20-constructors&encapsulation/)
