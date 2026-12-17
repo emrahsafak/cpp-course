@@ -114,8 +114,15 @@ private:
 //   : renk(_renk), model(_model), ModelY(_my), beygirGucu(_beygir) {}
 // Bu da dogru calisir; ama listede ModelY once yazilsa da beygirGucu once
 // kurulur. Listeyi bildirim sirasiyla yazmak aliskanlik olmali.
-// Ayrica orada _my dogrudan ModelY'ye gider, kontrol yok: object daha
-// dogarken ModelY = -1 olabilir. Encapsulation'in acigi tam burasi.
+// O surum HATALI DEGIL: setter'larda henuz kural yok, korunacak bir sey de
+// yok. Acik, setter'a kural EKLENDIGI anda dogar. ModelY'ye yazan iki yol
+// vardir:
+//   1) oto.setModely(-1);                      -> kuraldan gecer, reddedilir
+//   2) Otomobil oto("Mavi","BMW",200,-1);      -> listedeki ModelY(_my)
+//      setter'i HIC cagirmadan yazar; object -1 ile dogar.
+// Kural sadece setter'da olursa 2. yol onu atlar. Cozum: constructor da
+// degeri setter'dan gecirir; kural tek yerde kalir, iki yol da ondan gecer.
+// Genel ilke: bir uyeye yazan HER yol (constructor dahil) kuraldan gecmeli.
 
 Otomobil::Otomobil(std::string _renk, std::string _model, int _beygir, int _my)
     : renk(_renk), model(_model)
