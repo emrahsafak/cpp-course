@@ -206,6 +206,14 @@ void calistir() {
 // TUZAK: kurulma sirasi initializer list'teki yaziliş sirasi DEGIL, class
 // icindeki bildirim sirasidir. Bir uyeyi digerinden hesapliyorsan siraya
 // dikkat. (g++ -Wall bunu -Wreorder ile uyarir; MSVC'de C5038, /Wall ile.)
+// Ornek: class'ta sira renk, model, beygirGucu, ModelY iken
+//   : renk(_renk), model(_model), ModelY(_my), beygirGucu(_beygir)
+// yazilsa bile beygirGucu, ModelY'den ONCE kurulur. Burada zararsiz (biri
+// digerinden hesaplanmiyor), ama listeyi her zaman bildirim sirasiyla yaz.
+//
+// Initializer list'te parametre uyeyle ayni adi tasiyabilir: renk(renk)
+// icinde parantez DISI uye, ICI parametredir; govdedeki renk = renk;
+// tuzagi (02 bolum 5) burada olmaz.
 //
 // demo4 ayni sonucu iki yolla kurar ve string uyesinin kac kez
 // dokunuldugunu iz ile gosterir.

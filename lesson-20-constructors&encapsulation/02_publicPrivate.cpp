@@ -33,9 +33,38 @@
 // derlendikten sonra private alan, public alanla AYNI sekilde bellekte
 // durur; calisma aninda "kilit" yoktur. Bu yuzden sizeof degismez.
 //
+// Derleyici class'i okurken kendi icinde bir tablo (symbol table) tutar:
+// her uyenin tipi, object icindeki yeri (offset) ve erisimi. Bir satirda
+// uye adi gecince bu tabloya bakar; satir izinsizse C2248 verip durur,
+// izinliyse makine kodunu uretir. Uretilen kod sadece "object'in adresi +
+// offset" demektir. getmodelY'nin govdesi kabaca:
+//   mov eax, DWORD PTR [rcx+68]   ; rcx = this, 68 = ModelY'nin yeri (ornek)
+//   ret
+// ModelY public olsaydi da byte'i byte'ina AYNI komut uretilirdi. Isimler,
+// tipler, public/private derleme bitince atilir; .exe'de yoktur.
+// Gormek icin: getter'a breakpoint koy, F5, Debug > Windows > Disassembly.
+//
+// UYE OLMAK ile ERISIM ayri iki sorudur:
+//   - Uye = class'in { } suslu parantezleri ICINDE bildirilmis olmak.
+//     Gizli this parametresi ve private alanlara erisim BURADAN gelir.
+//     private bolumdeki bir fonksiyon da uyedir, onun da this'i vardir.
+//   - public/private sadece "bu uyeyi KIM kullanabilir" sorusunu cevaplar.
+// .cpp'deki Otomobil:: yeni bir sey yaratmaz; govdeyi class'taki o
+// bildirime baglar. Unutulursa govde bagimsiz bir fonksiyon sanilir:
+//   void setOtomobilRenk(std::string r) { renk = r; }
+//   -> C2065: 'renk': undeclared identifier (this yok, renk gorunmez)
+//   -> duzeltilse bile LNK2019: main'in cagirdigi Otomobil::setOtomobilRenk
+//      hicbir .obj'de yok.
+// this'in DEGERI cagri aninda belirlenir: oto1.setOtomobilRenk("beyaz")
+// derleyicinin gozunde Otomobil::setOtomobilRenk(&oto1, "beyaz")'dir.
+//
 // class ile struct arasindaki TEK fark varsayilan erisimdir:
 //   class  { int a; };  // a private
 //   struct { int a; };  // a public
+// struct'a private: yazarsan koruma class'takiyle birebir aynidir; derleyici
+// kelimeye degil etikete bakar. Secim gelenektir: korunacak kurali olmayan
+// duz veri paketi (struct Nokta { int x, y; }) struct; private alanlari ve
+// kurali olan tip class. (Kalitimda da ayni varsayilan farki goreceksin.)
 
 namespace demo1 {
 
@@ -154,6 +183,15 @@ void calistir() {
 // MSVC /W4: warning C4458: declaration of 'model' hides class member.
 // Initializer list'te bu sorun yoktur: model(model) icinde parantez
 // DISINDAKI ad her zaman uyedir.
+//
+// Her fonksiyonun parametresi sadece KENDI govdesinde yasar. Constructor'da
+// parametreye renk adini vermek setter'lardaki _renk'i etkilemez. Getter'da
+// parametre yoktur: return renk; icin en yakin renk uyedir (this->renk),
+// golgeleme olmaz. main de sadece DEGER gonderir; fonksiyonun onu hangi
+// adla karsiladigini bilmez.
+// Dene: setOtomobilRenk(std::string renk) { renk = renk; } yaz, main'de
+// oto1.setOtomobilRenk("beyaz") sonrasi renk hala "Mavi" cikar;
+// this->renk = renk; ile "beyaz" olur.
 
 // ============================================================================
 // 6. TUZAK: BASLATILMAMIS PUBLIC UYE
